@@ -1,4 +1,4 @@
-# FrameBook • Bản thử nghiệm cục bộ
+# FrameBook • Quản lý lịch chụp và chi tiêu
 
 ## Chạy trên Windows
 
@@ -24,3 +24,12 @@ Vào Đăng nhập để chọn nhanh. Tài khoản mẫu có email demo0@frame.
 Bản thử trên máy có tài khoản quản trị mẫu công khai. Không đưa trực tiếp lên Internet, không nhập dữ liệu khách thật. Chỉ dùng người dùng và giao dịch giả lập. Giao diện HTML/CSS/JavaScript, Node.js và SQLite, lưu trạng thái nghiệp vụ dưới dạng JSON trong SQLite. Chưa tối ưu cho tải lớn. Ảnh minh họa tạo bằng AI theo danh mục. Font Be Vietnam Pro, Playfair Display và biểu tượng Lucide đi kèm giấy phép trong public.
 
 Trước khi vận hành cần loại bỏ đăng nhập nhanh và dữ liệu mẫu, cấu hình bảo mật máy chủ, kiểm tra quyền riêng tư và phân quyền lại, thêm sao lưu, phục hồi tài khoản, kiểm thử tải và cấu hình triển khai. Các chức năng còn ngoài phạm vi gồm thanh toán trực tuyến, Google OAuth, OTP, thông báo tức thời, lưu trữ ảnh riêng, ký hợp đồng, đồng bộ lịch, bản đồ, AI, lương và hoa hồng, gói thuê bao và quản lý nhiều chi nhánh.
+
+## Lịch và chi tiêu trên nhánh develop
+
+Chạy npm run dev với Node.js 24. Chọn Đăng nhập → Nhiếp ảnh gia để dùng thử hoặc đăng ký tài khoản nhiếp ảnh gia riêng. Dữ liệu cũ không cần tạo lại. Các khoản thu chi cũ chưa có danh mục hiển thị là Khác cho tới khi bạn phân loại lại.
+
+- Tạo lịch trực tiếp cho khách liên hệ ngoài website. Giá chốt và tiền cọc tính bằng đồng. Cọc được ghi vào ngày nhập, độc lập với ngày chụp. Lịch trực tiếp có thể sửa khi đã nhận, không hỗ trợ pass vì khách ngoài hệ thống chưa có tài khoản để duyệt. Lịch đặt qua website vẫn có luồng pass như trước.
+- Lịch làm việc lọc theo tháng, ngày, trạng thái, địa điểm hoặc tên khách. Kiểm tra trùng giờ khi thêm và sửa. Giờ dùng múi giờ Việt Nam.
+- Sổ thu chi có hạn mức từng tháng và phân loại chi tiêu. Tổng trên đầu trang áp dụng cho cả tháng, danh sách và CSV áp dụng bộ lọc. Ghi khoản chi không giảm số tiền khách nợ. Hủy giao dịch là loại khỏi tổng hợp và cập nhật lại công nợ, không thực hiện hoàn tiền ngân hàng.
+- Công nợ tổng hợp tất cả các tháng cho lịch đã xác nhận đến hoàn thành. Khi hủy lịch đã có cọc, ghi khoản hoàn thực tế vào sổ chi nếu có. Các khoản đã thu vẫn nằm trong sổ.

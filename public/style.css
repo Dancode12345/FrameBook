@@ -770,3 +770,166 @@ progress {
   align-self: flex-end;
   text-align: center;
 }
+.workspace main {
+  min-width: 0;
+  width: 92%;
+  max-width: 1450px;
+}
+.workspace h2 {
+  font-size: 30px;
+}
+.workspace .panel h2 {
+  font-size: 17px;
+}
+.workspace .panel {
+  min-width: 0;
+}
+.workspace button {
+  font-size: 13px;
+}
+.workspace .dark {
+  background: #244b40;
+}
+.period {
+  width: 185px;
+}
+.kpis,
+.split,
+.look {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tile {
+  background: #fff;
+  border: 1px solid #e4e4dc;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 20px;
+  color: #242822;
+  overflow-wrap: anywhere;
+}
+.tile strong {
+  font-size: clamp(17px, 1.55vw, 25px);
+  letter-spacing: -0.7px;
+}
+.tile:first-child svg,
+.gain {
+  color: #1d7658;
+}
+.tile:nth-child(2) svg,
+.loss {
+  color: #b34d31;
+}
+.tile:nth-child(3) {
+  background: #244b40;
+  color: white;
+}
+.tile:nth-child(3) small {
+  color: #e0ecdd;
+}
+.split {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+}
+.split .panel {
+  margin: 0 0 17px;
+}
+.look {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 7px;
+}
+.look button {
+  padding: 10px;
+}
+.line,
+.agenda {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 0;
+  border-radius: 0;
+  border-top: 1px solid #eeeae4;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 400;
+  flex-wrap: wrap;
+}
+.agenda span,
+.line span {
+  flex: 1;
+  min-width: 110px;
+  overflow-wrap: anywhere;
+}
+.agenda > small {
+  display: grid;
+  gap: 0;
+  background: #f2eee6;
+  padding: 6px 12px;
+  border-radius: 9px;
+}
+.agenda strong {
+  color: #244b40;
+}
+.agenda span {
+  font-weight: 600;
+}
+.agenda:hover,
+.line:hover {
+  background: #faf9f5;
+}
+.limit {
+  width: 100%;
+  margin: 0 0 16px;
+  accent-color: #276352;
+}
+.bars {
+  margin-top: 34px;
+}
+.workspace aside {
+  background: #172d28;
+}
+.workspace aside .active {
+  background: #e8dbc6;
+}
+@media (max-width: 1150px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split {
+    grid-template-columns: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .kpis {
+    gap: 8px;
+  }
+  .tile {
+    padding: 12px;
+  }
+  .tile small {
+    font-size: 11px;
+  }
+  .workspace h2 {
+    font-size: 24px;
+  }
+  .workspace .actions button {
+    padding: 9px;
+  }
+  .workspace main {
+    margin-top: 17px;
+  }
+  .line span {
+    min-width: 130px;
+  }
+  .workspace .panel {
+    padding: 12px;
+  }
+  .agenda mark {
+    font-size: 10px;
+  }
+}

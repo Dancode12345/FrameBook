@@ -92,9 +92,16 @@ function seed() {
         job: 1,
         date: day(),
         price: 500000,
+        category: "Đặt cọc",
         name: "Cọc • Chiều bên biển",
       },
-      { owner: 1, date: day(), price: -150000, name: "Thuê đèn" },
+      {
+        owner: 1,
+        date: day(),
+        price: -150000,
+        category: "Thiết bị",
+        name: "Thuê đèn",
+      },
     ],
     posts: [],
     msgs: [],
@@ -115,6 +122,21 @@ const busy = (db, id, date, start, end, skip) =>
       j.status < 4 &&
       j.start < end &&
       start < j.end,
+  );
+function validDate(d) {
+  return (
+    typeof d === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    Number.isFinite(Date.parse(d)) &&
+    new Date(d).toISOString().slice(0, 10) === d
+  );
+}
+const received = (db, job, exclude) =>
+  db.cash.reduce(
+    (sum, c) =>
+      sum +
+      (c !== exclude && !c.void && c.job === job && c.price > 0 ? c.price : 0),
+    0,
   );
 function view(db, u) {
   let id = u?.id,
@@ -139,9 +161,7 @@ function view(db, u) {
         ? [
             {
               ...j,
-              paid: db.cash
-                .filter((c) => c.job === j.id && c.price > 0)
-                .reduce((a, c) => a + c.price, 0),
+              paid: received(db, j.id),
             },
           ]
         : j.pass && pro
@@ -158,7 +178,10 @@ function view(db, u) {
               ]
             : [],
     ),
-    cash: db.cash.filter((c) => c.owner === id),
+    cash: db.cash
+      .map((c, i) => ({ ...c, uid: db.cash.length - i }))
+      .filter((c) => c.owner === id && !c.void),
+    budgets: db.budgets?.[id] || {},
     tasks: db.tasks.filter((t) => t.owner === id),
     msgs: db.msgs.filter((m) => [m.owner, m.to].includes(id)),
     posts: db.posts,
@@ -218,6 +241,74 @@ function act(db, u, p) {
       check(o && (admin || id === o.owner));
       o.hidden = !o.hidden;
       break;
+    case "manual":
+    case "move": {
+      check(
+        pro &&
+          (a === "manual" ||
+            (own && !j.pass && j.status === 1 && (j.manual || !j.offer))),
+      );
+      check(
+        validDate(date) &&
+          [start, end].every(
+            (v) => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+          ) &&
+          start < end,
+        "Ngày hoặc giờ không hợp lệ",
+      );
+      let data = {
+        date,
+        start,
+        end,
+        note: String(p.note || "")
+          .trim()
+          .slice(0, 600),
+      };
+      free(id, { ...data, id: a === "move" ? j.id : undefined });
+      if (a === "move" && !j.offer) {
+        Object.assign(j, data);
+        break;
+      }
+      let total = amount(),
+        deposit = a === "manual" ? Number(p.deposit || 0) : 0;
+      check(
+        Number.isSafeInteger(deposit) &&
+          deposit >= 0 &&
+          deposit <= total &&
+          (!j || received(db, j.id) <= total),
+        "Giá trị lịch phải đủ bù khoản đã thu",
+      );
+      Object.assign(data, {
+        title: str("title"),
+        customer: str("customer"),
+        city: str("city"),
+        price: total,
+      });
+      if (a === "move") {
+        Object.assign(j, data);
+        break;
+      }
+      let b = {
+        ...data,
+        id: db.jobs.length + 1,
+        owner: id,
+        client: id,
+        manual: true,
+        status: 1,
+        offer: -1,
+      };
+      db.jobs.push(b);
+      if (deposit)
+        db.cash.unshift({
+          owner: id,
+          price: deposit,
+          date: day(),
+          job: b.id,
+          name: "Cọc • " + data.title,
+          category: "Đặt cọc",
+        });
+      break;
+    }
     case "book":
     case "block": {
       let block = a === "block";
@@ -228,6 +319,7 @@ function act(db, u, p) {
       );
       check(
         /^\d{4}-\d\d-\d\d$/.test(date) &&
+          validDate(date) &&
           date >= day() &&
           Date.parse(date + "T" + start + ":00+07:00") > Date.now() &&
           [start, end].every((v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v)) &&
@@ -270,6 +362,7 @@ function act(db, u, p) {
           j.status === 1 &&
           j.offer &&
           !j.pass &&
+          !j.manual &&
           db.offers[j.offer - 1].type !== 5 &&
           amount() <= j.price,
         "Không thể pass lịch hoặc giá quá cao",
@@ -313,20 +406,55 @@ function act(db, u, p) {
       delete j.ready;
       delete j.candidate;
       break;
-    case "cash":
+    case "budget": {
       check(
         pro &&
-          (!+p.job ||
-            db.jobs.some((b) => b.id === +p.job && b.owner === id && b.offer)),
+          validDate(p.month + "-01") &&
+          Number.isSafeInteger(price) &&
+          price >= 0 &&
+          price <= 1e11,
+        "Hạn mức không hợp lệ",
       );
-      db.cash.unshift({
-        date: str("date"),
-        owner: id,
-        name: str("name"),
-        price: amount() * (p.out === "Chi" ? -1 : 1),
-        job: +p.job || 0,
-      });
+      db.budgets ??= {};
+      db.budgets[id] ??= {};
+      db.budgets[id][p.month] = price;
       break;
+    }
+    case "void":
+    case "cash": {
+      check(pro);
+      let old = p.uid ? db.cash[db.cash.length - Number(p.uid)] : null;
+      if (p.uid || a === "void") check(old && old.owner === id && !old.void);
+      if (a === "void") {
+        old.void = true;
+        break;
+      }
+      let job = Number(p.job || 0),
+        b = db.jobs.find((x) => x.id === job);
+      check(job === 0 || (b && b.owner === id && b.offer));
+      check(
+        validDate(date) && date <= day(),
+        "Ngày giao dịch phải có thật và không nằm trong tương lai",
+      );
+      check(["Thu", "Chi"].includes(p.out), "Loại giao dịch không hợp lệ");
+      const signed = amount() * (p.out === "Chi" ? -1 : 1);
+      if (b && signed > 0)
+        check(
+          b.status >= 1 && received(db, job, old) + signed <= b.price,
+          "Lịch chưa xác nhận, đã hủy hoặc số tiền vượt công nợ",
+        );
+      let entry = {
+        owner: id,
+        job,
+        date,
+        name: str("name"),
+        price: signed,
+        category: String(p.category || "Khác").slice(0, 50),
+      };
+      if (old) Object.assign(old, entry);
+      else db.cash.unshift(entry);
+      break;
+    }
     case "album":
       check(
         own && j.offer && /^https:\/\//i.test(str("info")),
@@ -337,6 +465,7 @@ function act(db, u, p) {
     case "review":
       check(
         client &&
+          !j.manual &&
           j.status === 4 &&
           !j.rating &&
           [1, 2, 3, 4, 5].includes(+p.rating),

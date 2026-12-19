@@ -97,3 +97,73 @@ test("Account registration, session and logout", async () => {
     server.close();
   }
 });
+function sessionData(d) {
+  return {
+    title: "Ảnh gia đình",
+    date: d.jobs[0].date,
+    start: "08:00",
+    end: "10:00",
+    customer: "Hải",
+    city: "Huế",
+    price: 2000000,
+    deposit: 300000,
+  };
+}
+test("Direct booking and deposit recorded once", () => {
+  let [d, run] = setup(),
+    p = sessionData(d);
+  run(1, "manual", 0, p);
+  run(1, "move", 3, { ...p, start: "09:00" });
+  assert.equal(view(d, d.users[1]).jobs.find((x) => x.id === 3).paid, 300000);
+  assert.equal(d.cash.length, 3);
+  assert.throws(() => run(1, "move", 3, { ...p, price: 200000 }));
+  assert.throws(() =>
+    run(1, "move", 3, { ...p, start: "15:00", end: "16:00" }),
+  );
+  assert.throws(() => run(2, "move", 3, p));
+  assert.throws(() => run(1, "pass", 3, { price: 100000 }));
+});
+test("Invalid times, invalid dates and deposit greater than total are rejected", () => {
+  let [d, run] = setup(),
+    p = sessionData(d);
+  for (let patch of [
+    { start: "11:00" },
+    { date: "2026-02-30" },
+    { deposit: 2000001 },
+    { deposit: -1 },
+  ])
+    assert.throws(() => run(1, "manual", 0, { ...p, ...patch }));
+  assert.equal(d.jobs.length, 2);
+  assert.equal(d.cash.length, 2);
+});
+test("Settlement, correction and cancellation keep receivables consistent", () => {
+  let [d, run] = setup(),
+    p = {
+      date: d.cash[0].date,
+      name: "Thu tiếp",
+      price: 1000000,
+      job: 1,
+      out: "Thu",
+    };
+  let paid = () => view(d, d.users[1]).jobs[0].paid;
+  run(1, "cash", 0, p);
+  assert.equal(paid(), 1500000);
+  assert.throws(() => run(1, "cash", 0, p));
+  let uid = view(d, d.users[1]).cash[0].uid;
+  run(1, "cash", 0, { ...p, job: 0, out: "Chi" });
+  run(1, "cash", 0, { ...p, uid, price: 500000 });
+  assert.equal(paid(), 1000000);
+  assert.throws(() => run(2, "void", 0, { uid }));
+  run(1, "void", 0, { uid });
+  assert.equal(paid(), 500000);
+  assert.throws(() => run(1, "void", 0, { uid }));
+});
+test("Budget is isolated by owner and month", () => {
+  let [d, run] = setup(),
+    p = { month: "2026-12", price: 3000000 };
+  run(1, "budget", 0, p);
+  assert.deepEqual(view(d, d.users[2]).budgets, {});
+  assert.equal(view(d, d.users[1]).budgets[p.month], p.price);
+  assert.throws(() => run(0, "budget", 0, p));
+  assert.throws(() => run(1, "budget", 0, { ...p, month: "bad" }));
+});
