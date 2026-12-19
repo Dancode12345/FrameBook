@@ -1,0 +1,13 @@
+﻿node_modules/
+.env
+.env.local
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.log
+.vscode/
+.DS_Store
+Thumbs.db
+FrameBook.html

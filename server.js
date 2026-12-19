@@ -1,0 +1,140 @@
+const { DatabaseSync } = require("node:sqlite"),
+  { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto"),
+  { readFileSync } = require("node:fs"),
+  { seed, view, act, check } = require("./public/core");
+const sql = new DatabaseSync(process.env.DB_FILE || "framebook.db"),
+  sessions = new Map(),
+  token = () => randomBytes(32).toString("hex");
+sql.exec(
+  "CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY,uid INTEGER,salt TEXT,hash BLOB)",
+);
+function save(db) {
+  sql
+    .prepare("INSERT OR REPLACE INTO state VALUES(1,?)")
+    .run(JSON.stringify(db));
+}
+function account(email, id, pass) {
+  let salt = token();
+  sql
+    .prepare("INSERT INTO accounts VALUES(?,?,?,?)")
+    .run(email, id, salt, scryptSync(pass, salt, 64));
+}
+let row = sql.prepare("SELECT data FROM state").get();
+let db = row ? JSON.parse(row.data) : seed();
+if (!row) {
+  sql.exec("BEGIN");
+  db.users.forEach((u) =>
+    account("demo" + u.id + "@frame.test", u.id, "Framebook!26"),
+  );
+  save(db);
+  sql.exec("COMMIT");
+}
+const server = require("node:http").createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    if (req.url != "/api") {
+      const file = req.url === "/" ? "index.html" : req.url.slice(1),
+        type = {
+          html: "text/html",
+          css: "text/css",
+          js: "text/javascript",
+          webp: "image/webp",
+          woff2: "font/woff2",
+        }[file.split(".").pop()];
+      check(type && /^[\w.-]+$/.test(file));
+      let body = readFileSync(__dirname + "/public/" + file);
+      res.setHeader("Content-Type", type);
+      return res.end(body);
+    }
+    check(
+      req.method === "POST" &&
+        req.headers["content-type"] === "application/json" &&
+        (!req.headers.origin ||
+          req.headers.origin === "http://" + req.headers.host),
+    );
+    let body = "";
+    req.setEncoding("utf8");
+    for await (let chunk of req) {
+      body += chunk;
+      check(body.length < 16000);
+    }
+    let p = JSON.parse(body),
+      key = req.headers.cookie?.match(/(?:^|; )fb=(\w+)/)?.[1],
+      session = sessions.get(key),
+      u = session?.exp > Date.now() ? db.users[session.id] : null;
+    if (u?.locked) u = null;
+    if (p.a === "logout") {
+      sessions.delete(key);
+      u = null;
+    } else if (["login", "signup"].includes(p.a)) {
+      let email = String(p.email).toLowerCase().trim(),
+        pass = String(p.pass || ""),
+        acct = sql.prepare("SELECT * FROM accounts WHERE email=?").get(email);
+      if (p.a === "signup") {
+        check(
+          !acct &&
+            /^\S+@\S+\.\S+$/.test(email) &&
+            pass.length >= 8 &&
+            [0, 1, 2, 3].includes(+p.role) &&
+            p.name?.trim(),
+          "Email đã dùng hoặc dữ liệu không hợp lệ. Mật khẩu từ 8 ký tự.",
+        );
+        u = {
+          id: db.users.length,
+          name: p.name.trim().slice(0, 60),
+          role: +p.role,
+        };
+        sql.exec("BEGIN");
+        try {
+          account(email, u.id, pass);
+          save({ ...db, users: db.users.concat(u) });
+          sql.exec("COMMIT");
+          db.users.push(u);
+        } catch (e) {
+          sql.exec("ROLLBACK");
+          throw e;
+        }
+      } else {
+        check(
+          acct &&
+            timingSafeEqual(acct.hash, scryptSync(pass, acct.salt, 64)) &&
+            !db.users[acct.uid].locked,
+          "Sai tài khoản, mật khẩu hoặc tài khoản bị khóa",
+        );
+        u = db.users[acct.uid];
+      }
+      sessions.delete(key);
+      key = token();
+      sessions.set(key, { id: u.id, exp: Date.now() + 28800000 });
+      res.setHeader(
+        "Set-Cookie",
+        "fb=" + key + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800",
+      );
+    } else if (p.a !== "read") {
+      let copy = structuredClone(db);
+      act(copy, copy.users[u?.id], p);
+      save(copy);
+      db = copy;
+      u = db.users[u.id];
+    }
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify(view(db, u)));
+  } catch (e) {
+    res.statusCode = 400;
+    res.end(
+      JSON.stringify({
+        error: e.code ? "Không thể thực hiện yêu cầu" : e.message,
+      }),
+    );
+  }
+});
+server.listen(
+  process.env.PORT ||
+    (process.argv.includes("--port")
+      ? Number(process.argv[process.argv.indexOf("--port") + 1])
+      : 3080),
+  "127.0.0.1",
+  () => console.log("FrameBook http://localhost:" + server.address().port),
+);
+module.exports = server;
