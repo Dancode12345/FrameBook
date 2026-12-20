@@ -122,40 +122,39 @@ const field = (label, k, type = "text", value = "", attr = "") =>
     field("Kết thúc", "end", "time", "10:00") +
     "</div>";
 const brand = () => go(icon("aperture") + "FrameBook", "home", "brand");
-function header() {
-  return `<header>${brand()}<nav>${[
+function publicLinks() {
+  return [
     ["Trang chủ", "home"],
-    ["Photographer", "find"],
-    ["Pass lịch", "pass"],
-    ["Cho thuê", "rent"],
+    ["Tìm Photo", "find"],
+    ["Tìm thiết bị", "rent"],
   ]
-    .map(([l, k]) => go(l, k, k === page ? "active" : "plain"))
-    .join(
-      "",
-    )}</nav><div class="actions">${go(icon("heart"), "fav", "plain")}${u ? go(icon("layout-dashboard") + " Không gian làm việc", "desk", "dark") : btn("Đăng nhập", "login()", "plain") + btn("Đăng ký", "login(true)", "dark")}${btn(icon("menu"), "menu()", "mobile")}</div></header>`;
+    .map(([label, key]) => go(label, key, key === page ? "active" : "plain"))
+    .join("");
+}
+function header() {
+  return `<header>${brand()}<nav>${publicLinks()}</nav><div class="actions">${go(icon("heart"), "fav", "plain")}${u ? go(icon("layout-dashboard") + " Không gian làm việc", "desk", "dark") : btn("Đăng nhập", "login()", "plain") + btn("Đăng ký", "login(true)", "dark")}${btn(icon("menu"), "menu()", "mobile")}</div></header>`;
 }
 function menu() {
+  const workspace = u
+    ? `<h3>Không gian làm việc</h3>${links()}`
+    : btn("Đăng nhập", "login()");
   modal(
-    `<h2>FrameBook</h2><div class="stack">${go("Trang chủ", "home") + go("Photographer", "find") + go("Cho thuê", "rent") + go("Yêu thích", "fav") + links()}</div>`,
+    `<h2>FrameBook</h2><div class="stack">${publicLinks()}${go("Yêu thích", "fav")}${workspace}</div>`,
   );
 }
 const links = () =>
   [
     ["desk", "layout-dashboard", "Tổng quan"],
-    ["jobs", "calendar-days", "Lịch làm việc"],
-    ["cash", "wallet", "Sổ thu chi"],
+    ["tasks", "list-checks", "Công việc"],
+    ["jobs", "calendar-days", "Lịch cá nhân"],
     ["pass", "repeat-2", "Pass lịch"],
     ["offers", "camera", "Gói dịch vụ"],
-
-    ["tasks", "list-checks", "Công việc"],
     ["crm", "users", "Khách hàng"],
     ["chat", "messages-square", "Tin nhắn"],
+    ["cash", "wallet", "Sổ thu chi"],
   ]
     .map(([k, i, l]) => go(icon(i) + l, k, k === page ? "active" : "plain"))
-    .join("") +
-  (u
-    ? btn(icon("log-out") + "Đăng xuất", "api({a:'logout'},'home')", "plain")
-    : btn("Đăng nhập", "login()"));
+    .join("") + btn(icon("log-out") + "Đăng xuất", "confirmLogout()", "plain");
 const action = (l, a, id, c = "soft") =>
     btn(l, `api({a:'${a}',id:${id},to:${id}})`, c),
   states = [
@@ -174,17 +173,10 @@ const action = (l, a, id, c = "soft") =>
   dialogForm = (l, a, id, fields) => modal(title(l) + form(a, fields, l, id));
 function content() {
   if (page === "find")
-    return (
-      title("Tìm Photographer") +
-      search() +
-      (filter.date
-        ? "<p>Còn ít nhất một khung giờ tròn từ 06:00 đến 21:00. Hệ thống kiểm tra giờ bạn chọn khi gửi.</p>"
-        : "") +
-      cards(available())
-    );
+    return title("Tìm Photo") + search() + cards(available());
   if (page === "rent")
     return (
-      title("Cho thuê thiết bị & sự kiện") +
+      title("Tìm thiết bị") +
       cards(db.offers.filter((o) => o.type === 5 && !o.hidden))
     );
   if (page === "fav")

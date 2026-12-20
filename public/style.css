@@ -293,7 +293,7 @@ dialog {
 }
 .search {
   display: grid;
-  grid-template-columns: repeat(4, 1fr) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   padding: 19px 22px;
   margin: 0 0 34px;
   box-shadow: 0 12px 32px #2a200f10;
@@ -304,7 +304,7 @@ dialog {
   border-right: 1px solid #e5e1d9;
   gap: 14px;
 }
-.search > div:nth-child(4) {
+.search > div:last-of-type {
   border: none;
 }
 .search > div:first-child {
@@ -598,7 +598,7 @@ progress {
     gap: 15px;
   }
   .search button {
-    grid-column: 1/-1;
+    grid-column: auto;
   }
   .search > div {
     border: 0;
@@ -931,4 +931,18 @@ progress {
   .agenda mark {
     font-size: 10px;
   }
+}
+
+.logout-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+.logout-confirm {
+  background: #be2431;
+  color: white;
+}
+.logout-confirm:hover {
+  background: #991b27;
 }

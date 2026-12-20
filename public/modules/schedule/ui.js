@@ -169,7 +169,7 @@ function planner() {
           .includes((filter.q || "").toLowerCase()),
     );
   return (
-    title("Lịch làm việc", btn("+ Tạo lịch", "manual()", "dark")) +
+    title("Lịch cá nhân", btn("+ Tạo lịch", "manual()", "dark")) +
     `<div class="split"><section>${cal(all)}<div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><form class="look" onsubmit="event.preventDefault();filter={...filter,...Object.fromEntries(new FormData(this))};render()"><input name="q" placeholder="Tên khách, lịch, nơi chụp" value="${esc(filter.q)}">${sel("", "status", [["", "Trạng thái"], ...states.map((v, i) => [i, v]), [-1, "Đã hủy"]], filter.status, true)}<button>Lọc</button></form><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
   );
 }
