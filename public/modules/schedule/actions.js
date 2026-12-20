@@ -14,7 +14,6 @@ module.exports = function handle({
   end,
   str,
   amount,
-  free,
   check,
   day,
   validDate,
@@ -83,7 +82,6 @@ module.exports = function handle({
           Number.isSafeInteger(due) && due > 0 && due <= j.price,
           "Hãy nhập số tiền cọc hợp lệ",
         );
-      if (j.status === 4 && p.state !== "complete") free(id, j);
       if (p.state === "deposit" && !j.depositDue) j.depositDue = due;
       if (p.state === "complete" && !j.depositDue && paid > 0 && paid < j.price)
         j.depositDue = paid;
@@ -118,7 +116,6 @@ module.exports = function handle({
           .trim()
           .slice(0, 600),
       };
-      free(id, { ...data, id: a === "move" ? j.id : undefined });
       if (a === "move" && !j.offer) {
         Object.assign(j, data);
         break;
@@ -218,7 +215,6 @@ module.exports = function handle({
         status: block ? 1 : 0,
         id: db.jobs.length + 1,
       };
-      free(b.owner, b);
       db.jobs.push(b);
       break;
     }
@@ -241,7 +237,6 @@ module.exports = function handle({
       break;
     case "next":
       check(own && j.offer && j.status >= 0 && j.status < 4);
-      if (!j.status) free(id, j);
       if (j.status === 3) {
         adjust(j.price, "Tiền công");
         j.settled = true;

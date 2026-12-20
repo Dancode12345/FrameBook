@@ -322,8 +322,6 @@ function manual(id = 0, draft = null) {
       return fail("Số điện thoại cần từ 8 đến 15 chữ số.");
     if (data.start >= data.end)
       return fail("Giờ kết thúc phải sau giờ bắt đầu.");
-    if (busy(db, u.id, data.date, data.start, data.end))
-      return fail("Khung giờ đã có lịch. Vui lòng chọn giờ khác.");
     depositStep(data);
   };
 }

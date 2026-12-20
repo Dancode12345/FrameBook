@@ -24,20 +24,22 @@ test("Direct invitations stay private and require the correct account", () => {
   assert.equal(d.jobs[1].owner,1);
   assert.throws(()=>run(1,"accept",2,{key}));
 });
-test("Late scheduling conflict", () => {
+test("A new overlapping slot does not block acceptance", () => {
   const [d,run]=setup();
   run(2,"pass",2,invite);
   run(1,"block",0,d.jobs[1]);
-  assert.throws(()=>run(1,"accept",2,{key:d.jobs[1].invite.key}), /Khung giờ/);
+  run(1,"accept",2,{key:d.jobs[1].invite.key});
+  assert.equal(d.jobs[1].owner,1);
 });
-test("Double booking", () => {
+test("Concurrent bookings can be requested and confirmed", () => {
   let [d, run] = setup(),
     p = { date: d.jobs[1].date, start: "08:00", end: "10:00", note: "Test" };
   run(0, "book", 1, p);
   run(1, "book", 1, p);
   run(5, "next", 3);
-  assert.throws(() => run(5, "next", 4));
-  assert.throws(() => run(0, "book", 1, p));
+  run(5, "next", 4);
+  run(0, "book", 1, p);
+  assert.deepEqual(d.jobs.slice(2).map(j=>j.status),[1,1,0]);
 });
 test("Roles and deposit", () => {
   let [d, run] = setup();
@@ -147,9 +149,8 @@ test("Direct booking and deposit recorded once", () => {
   assert.equal(view(d, d.users[1]).jobs.find((x) => x.id === 3).paid, 300000);
   assert.equal(d.cash.length, 3);
   assert.throws(() => run(1, "move", 3, { ...p, price: 200000 }));
-  assert.throws(() =>
-    run(1, "move", 3, { ...p, start: "15:00", end: "16:00" }),
-  );
+  run(1, "move", 3, { ...p, start: "15:00", end: "16:00" });
+  assert.equal(d.jobs[2].start,"15:00");
   assert.throws(() => run(2, "move", 3, p));
   assert.throws(() => run(1, "pass", 3, { price: 100000 }));
 });
@@ -309,7 +310,9 @@ test("Deposit percentages use the server price and do not imply payment", () => 
     assert.equal(saved.phone, p.phone);
     assert.equal(d.cash.length, count);
     assert.equal(view(d, d.users[2]).jobs.at(-1).phone, undefined);
-    assert.throws(() => run(1, "manual", 0, p));
+    run(1, "manual", 0, p);
+    assert.notEqual(saved.id, d.jobs.at(-1).id);
+    assert.equal(d.cash.length, count);
     run(1, "move", saved.id, { ...p, price: 1000000 });
     assert.equal(saved.depositDue, rate * 10000);
   }
@@ -327,8 +330,9 @@ test("Paid deposits, invalid rates and invalid phones", () => {
   run(1, "manual", 0, p);
   assert.equal(d.cash[0].price, 400000);
   assert.equal(d.cash.length, 3);
-  assert.throws(() => run(1, "manual", 0, p));
-  assert.equal(d.cash.length, 3);
+  run(1, "manual", 0, p);
+  assert.notEqual(d.cash[0].job, d.cash[1].job);
+  assert.equal(d.cash.length, 4);
 });
 test("Tasks validate dates, times, content and locations", () => {
   const [d, run] = setup(),
@@ -522,4 +526,21 @@ test("KPI and profiles stay separate from budgets and login details",()=>{
   assert.equal(view(d,null).users[1].nickname,"Đan");
   assert.equal(view(d,null).users[1].login,undefined);
   assert.throws(()=>run(1,"profile",0,{avatar:"javascript:void(0)"}));
+});
+
+test("Identical and partial overlaps keep separate jobs, deposits and handoffs", () => {
+  const [d, run] = setup();
+  const p = sessionData(d);
+  run(1, "manual", 0, p);
+  run(1, "manual", 0, {...p, customer:"Ngân"});
+  run(1, "manual", 0, {...p, start:"09:30", end:"11:00"});
+  run(3, "manual", 0, p);
+  run(1, "pass", 4, {...invite, account:"demo3@frame.test"});
+  run(3, "accept", 4, {key:d.jobs[3].invite.key});
+  assert.deepEqual(d.jobs.slice(2).map(j=>j.owner),[1,3,1,3]);
+  assert.equal(d.cash.filter(c=>c.job===4).length,1);
+  assert.equal(d.jobs[3].customer,"Ngân");
+  run(1,"settle",3,{state:"complete"});
+  run(1,"settle",3,{state:"deposit"});
+  assert.equal(d.jobs[2].status,1);
 });

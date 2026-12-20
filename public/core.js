@@ -104,17 +104,6 @@ function seed() {
 function check(ok, msg = "Bạn không có quyền thực hiện thao tác này") {
   if (!ok) throw Error(msg);
 }
-const busy = (db, id, date, start, end, skip) =>
-  db.jobs.some(
-    (j) =>
-      j.id !== skip &&
-      j.owner === id &&
-      j.date === date &&
-      j.status > 0 &&
-      j.status < 4 &&
-      j.start < end &&
-      start < j.end,
-  );
 function validDate(d) {
   return (
     typeof d === "string" &&
@@ -259,12 +248,7 @@ function act(db, u, p) {
     );
     return price;
   }
-  function free(who, b) {
-    check(
-      !busy(db, who, b.date, b.start, b.end, b.id),
-      "Khung giờ đã có lịch. Vui lòng chọn giờ khác.",
-    );
-  }
+
   const handle = handlers.get(a);
   check(handle && pro, "Thao tác không hợp lệ");
   const financial = a === "cash" || a === "void";
@@ -303,7 +287,6 @@ function act(db, u, p) {
     end,
     str,
     amount,
-    free,
     check,
     day,
     validDate,

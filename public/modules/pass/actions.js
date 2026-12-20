@@ -1,4 +1,4 @@
-module.exports = function ({db, u, p, id, a, j, own, str, free, check, received, day, send}) {
+module.exports = function ({db, u, p, id, a, j, own, str, check, received, day, send}) {
   if (a === "readMail") {
     const item = db.mail.find(m => m.id === +p.id && m.owner === id);
     check(item);
@@ -14,7 +14,6 @@ module.exports = function ({db, u, p, id, a, j, own, str, free, check, received,
     check(/^\+?\d{8,15}$/.test(phone), "Số điện thoại không hợp lệ.");
     const paid = received(db,j.id), deposit = j.depositDue || paid;
     check(paid >= 0 && paid <= deposit && deposit < j.price, "Kiểm tra tiền cọc và số tiền đã thu.");
-    free(to.id,j);
     j.invite = {to:to.id, from:id, name:str("employee"), phone, deposit, fee:j.price-deposit,
       key:db.mail.length+1};
     send(to.id,j,"Lời mời nhận lịch từ " + u.name,j.invite);
@@ -25,7 +24,6 @@ module.exports = function ({db, u, p, id, a, j, own, str, free, check, received,
   check(h && h.key === +p.key && j.owner === h.from && j.status === 1,"Lời mời không còn hiệu lực.");
   check(a === "withdraw" ? own : h.to === id);
   if (a === "accept") {
-    free(id,j);
     const delta = h.deposit - received(db,j.id);
     check(delta >= 0 && !db.users[h.from].locked);
     if (delta) db.cash.unshift({owner:h.from,job:j.id,date:day(),price:delta,
