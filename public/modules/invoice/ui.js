@@ -71,8 +71,6 @@ function invoiceCanvas(j, bank) {
     ["Thời gian", fmt(j.date) + "  ·  " + j.start + " – " + j.end],
     ["Địa điểm", j.city || "Chưa xác định"],
     ["Giá dịch vụ", money(j.price)],
-    ["Cọc thoả thuận", money(j.depositDue || (j.paid < j.price ? j.paid : 0))],
-    ["Còn thanh toán", money(j.status < 0 ? 0 : Math.max(0, j.price - j.paid))],
   ];
   const ink = "#173b32",
     muted = "#5b6b65";
