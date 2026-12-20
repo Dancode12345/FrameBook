@@ -1,0 +1,96 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { PGlite } = require("@electric-sql/pglite");
+const { DatabaseSync } = require("node:sqlite");
+const { readSource, transfer } = require("./migrate-neon");
+const { seed, check } = require("./public/core");
+const fs = require("node:fs"),
+  path = require("node:path");
+test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "fb-"));
+  const file = path.join(dir, "test.db");
+  const sql = new DatabaseSync(file),
+    db = seed();
+  sql.exec(
+    "CREATE TABLE accounts(email TEXT,uid INTEGER,salt TEXT,hash BLOB); CREATE TABLE state(id INTEGER,data TEXT)",
+  );
+  for (const u of db.users)
+    sql
+      .prepare("INSERT INTO accounts VALUES(?,?,?,?)")
+      .run(u.login, u.id, "test", Buffer.alloc(64));
+  const pass = require("./accounts")(sql, check, (d) =>
+    sql.prepare("INSERT INTO state VALUES(1,?)").run(JSON.stringify(d)),
+  ).setup(db, "admin@example.org", "Admin");
+  sql.close();
+  const src = readSource(file);
+  fs.rmSync(dir, { recursive: true });
+  const pg = new PGlite();
+  const c = { query: (q, args) => pg.query(q, args), release() {} };
+  const server = require("./neon-server")({ connect: async () => c });
+  t.after(async () => {
+    server.close();
+    await pg.close();
+  });
+  await transfer(c, src);
+  await transfer(c, src, true);
+  await assert.rejects(transfer(c, src, true), { code: "42P07" });
+  assert.ok(src.data.users[0].locked);
+  server.listen(0, "127.0.0.1");
+  await require("node:events").once(server, "listening");
+  const url = "http://127.0.0.1:" + server.address().port;
+  assert.equal((await fetch(url)).status, 200);
+  function session() {
+    let cookie = "";
+    return async (a, p = {}) => {
+      const r = await fetch(url + "/api", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ a, ...p }),
+      });
+      cookie = r.headers.get("set-cookie")?.split(";")[0] || cookie;
+      return r.json();
+    };
+  }
+  const admin = session(),
+    staff = session();
+  assert.ok(
+    (await admin("login", { email: "admin@example.org", pass })).me.mustChange,
+  );
+  assert.ok(
+    (await admin("changePassword", { current: pass, password: "NewOwnerPass" }))
+      .me.isAdmin,
+  );
+  const member = await staff("signup", {
+    email: "staff@example.org",
+    name: "Staff",
+    pass: "staff-password",
+  });
+  assert.ok(member.me);
+  const job = await staff("manual", {
+    title: "Ảnh gia đình",
+    date: db.jobs[0].date,
+    start: "08:00",
+    end: "10:00",
+    customer: "Hải",
+    phone: "0901234567",
+    city: "Huế",
+    price: 2000000,
+    deposit: 300000,
+    depositReceived: true,
+  });
+  assert.ok(job.jobs.some((j) => j.manual));
+  const saved = await staff("read");
+  assert.ok(saved.cash.some((x) => x.price === 300000));
+  assert.ok(!(await admin("read")).jobs.some((j) => j.customer === "Hải"));
+  assert.ok((await staff("adminCreate", {})).error);
+  assert.ok(
+    (
+      await admin("adminCreate", {
+        name: "Photographer",
+        email: "photo@example.org",
+      })
+    ).issued.temp,
+  );
+  await admin("adminLock", { id: member.me.id, locked: true });
+  assert.ok(!(await staff("read")).me);
+});
