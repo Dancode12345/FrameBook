@@ -744,10 +744,6 @@ progress {
   padding: 1px;
   font-size: 14px;
 }
-.calendar small {
-  font-size: 10px;
-  color: inherit;
-}
 .calendar .active {
   border: 1px solid #b68c62;
 }
@@ -978,7 +974,6 @@ progress {
 .deposit-paid {flex-direction:row;align-items:center;gap:9px;}
 .deposit-paid input {width:18px;height:18px;accent-color:#214a3d;}
 .calendar button {min-width:0;}
-.calendar small {font-size:clamp(8px,2.4vw,10px);}
 dialog .pair {grid-template-columns:repeat(2,minmax(0,1fr));}
 dialog .pair button {padding-inline:5px;}
 .deposit-line {
@@ -1006,10 +1001,8 @@ dialog .pair button {padding-inline:5px;}
 .load-2 {background:#d6e8ff;color:#144d9b;}
 .load-3 {background:#ffe89d;color:#725005;}
 .load-4 {background:#ffcfcf;color:#9b1923;}
-.calendar .today {border-color:#b38a4f;text-decoration:underline;}
+.calendar .today {border-color:#b38a4f;}
 .calendar .selected {outline:2px solid #203e36;outline-offset:1px;}
-.load-key {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px;}
-.load-key span {font-size:12px;font-weight:600;text-align:center;border-radius:7px;padding:6px 0;}
 .planner .look {margin-top:0;}
 .shoot {--tone:#655944;--wash:#f4efe7;border-left:4px solid var(--tone);padding:18px;margin:12px 0;overflow-wrap:anywhere;}
 .shoot.unpaid {--tone:#ad2330;--wash:#ffeaeb;}
@@ -1035,7 +1028,6 @@ dialog .pair button {padding-inline:5px;}
 @media(max-width:600px) {
  .planner .calendar {gap:4px;}
  .calendar .day-cell {min-height:54px;border-radius:6px;}
- .planner .calendar small {font-size:9px;}
  .shoot {padding:12px;}
  .shoot .status-tools {gap:6px;}
  .shoot .status-tools button {font-size:12px;padding:9px 6px;flex:1;}

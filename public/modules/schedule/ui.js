@@ -237,11 +237,8 @@ function cal(list) {
           filter.date === d ? "selected" : "",
           d === day() ? "today" : "",
         ].join(" ");
-        return btn(
-          `<span>${i + 1}</span>${count ? `<small>${count} job</small><small>${entries[0].start}</small>` : blocked ? "<small>Bận</small>" : requested ? "<small>Chờ</small>" : ""}`,
-          `filter.date=filter.date==='${d}'?'':'${d}';render()`,
-          cls,
-        );
+        const label = [fmt(d), count && count + " job", blocked && "Bận", requested && "Chờ xác nhận"].filter(Boolean).join(", ");
+        return `<button type="button" class="${cls}" aria-label="${label}" aria-pressed="${filter.date === d}" onclick="filter.date=filter.date==='${d}'?'':'${d}';render()">${i + 1}</button>`;
       },
     ).join("")}</div>`,
   );
@@ -391,7 +388,7 @@ function planner() {
     title("Lịch cá nhân", btn("+ Tạo lịch", "manual()", "dark")) +
     `<div class="split planner"><section class="month-pane">
     <div class="row vn-time"><small>Giờ Việt Nam</small><strong id="vn-clock" data-date="${day()}">${clockLabel()}</strong></div>
-    ${cal(all)}<div class="load-key">${["1 job", "2 job", "3 job", "4+ job"].map((l, i) => `<span class="load-${i + 1}">${l}</span>`).join("")}</div><div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
+    ${cal(all)}<div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
   );
 }
 function openDay(d) {
