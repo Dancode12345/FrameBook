@@ -389,3 +389,50 @@ test("Direct completion and correcting an incorrect status keep the net paid amo
   }
   assert.throws(() => run(1, "settle", 3, { state: "other" }));
 });
+test("Payout settings are private to the authenticated photographer", () => {
+  const [d, run] = setup();
+  run(1, "payout", 0, { account: "00123456789", holder: "TEST PERSON" });
+  assert.equal(view(d, d.users[1]).me.payout.account, "00123456789");
+  for (const actor of [null, d.users[0], d.users[2]])
+    assert(!JSON.stringify(view(d, actor)).includes("00123456789"));
+  assert.throws(() => run(1, "payout", 0, { account: "123x", holder: "TEST" }));
+});
+test("Only a completed transfer counts as passed, even after another transfer", () => {
+  const [d, run] = setup();
+  run(1, "take", 2);
+  run(2, "approve", 2);
+  assert.equal(view(d, d.users[2]).passedCount, 0);
+  run(0, "transfer", 2);
+  assert.equal(view(d, d.users[2]).passedCount, 1);
+  assert.equal(view(d, d.users[1]).passedCount, 0);
+  run(1, "pass", 2, { price: 1200000 });
+  run(3, "take", 2);
+  run(1, "approve", 2);
+  run(0, "transfer", 2);
+  for (const id of [1, 2]) assert.equal(view(d, d.users[id]).passedCount, 1);
+});
+test("Invoice requests only outstanding deposits and uses a valid transfer checksum", () => {
+  const { depositLeft, transferPayload } = require("node:vm").runInNewContext(
+    require("node:fs").readFileSync(
+      __dirname + "/public/modules/invoice/ui.js",
+      "utf8",
+    ) + "\n;({depositLeft,transferPayload})",
+  );
+  const j = { price: 1500000, depositDue: 300000, paid: 100000, status: 1 };
+  assert.equal(depositLeft(j), 200000);
+  for (const status of [-1, 0, 4])
+    assert.equal(depositLeft({ ...j, status }), 0);
+  assert.equal(depositLeft({ ...j, paid: 300000 }), 0);
+  const payload = transferPayload("000012345", 200000, 8);
+  assert(payload.includes("5406200000"));
+  assert(payload.includes("COC FB8"));
+  assert.throws(() => transferPayload("000012345", 0, 8));
+  let crc = 65535;
+  for (const c of payload.slice(0, -4))
+    for (let mask = 128; mask; mask >>= 1) {
+      const bit = Boolean(crc & 32768) !== Boolean(c.charCodeAt(0) & mask);
+      crc = (crc << 1) & 65535;
+      if (bit) crc ^= 4129;
+    }
+  assert.equal(crc, parseInt(payload.slice(-4), 16));
+});

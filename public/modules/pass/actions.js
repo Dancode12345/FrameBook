@@ -49,6 +49,11 @@ module.exports = function handle({
           !db.users[j.candidate].locked,
       );
       free(j.candidate, j);
+      j.passedBy = [
+        ...new Set(
+          [...(j.passedBy || []), j.previous, j.owner].filter(Number.isInteger),
+        ),
+      ];
       j.previous = j.owner;
       j.fee = j.pass;
       j.owner = j.candidate;

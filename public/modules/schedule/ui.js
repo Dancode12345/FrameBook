@@ -44,7 +44,6 @@ function personalCard(j) {
   const state = paymentState(j),
     id = j.id;
   const extras =
-    btn("Phiếu PDF", `quote(${id})`) +
     (j.status === 1 && j.manual ? btn("Sửa lịch", `manual(${id})`) : "") +
     (j.status > 0
       ? passButton(j) +
@@ -58,8 +57,8 @@ function personalCard(j) {
     j.status < 0 ? "Đã huỷ" : !j.status ? "Chờ xác nhận" : paymentLabels[state];
   return `<article class="shoot ${state}">
  <div class="row"><small>${fmt(j.date)} · ${j.start} – ${j.end}</small><mark>${status}</mark></div>
- <h3>${esc(j.title)}</h3>
- <div>${[customer(j), esc(j.phone), esc(j.city)].filter(Boolean).join(" · ")}</div>
+ <h3>${[customer(j), esc(j.phone)].filter(Boolean).join(" · ")}</h3>
+ <div>${[esc(j.title), esc(j.city)].filter(Boolean).join(" · ")}</div>
  ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
  <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
  <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span>
@@ -68,8 +67,9 @@ function personalCard(j) {
    j.status >= 0
      ? `<div class="actions status-tools">
  ${!j.status ? action("Xác nhận lịch", "next", id, "dark") : btn("Cập nhật trạng thái", `paymentDialog(${id})`, "dark")}
+ ${btn("Thông tin job", `invoice(${id})`, "soft")}
  ${btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button")}</div>`
-     : ""
+     : btn("Thông tin job", `invoice(${id})`, "soft")
  }
  ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noreferrer">Mở album ↗</a>` : ""}
  <div class="actions secondary">${extras}</div></article>`;
@@ -293,7 +293,7 @@ function manual(id = 0, draft = null) {
           j.price,
           "min=1 max=100000000000 step=1",
         )) +
-    (existing
+    (existing || !block
       ? (block
           ? ""
           : `<label>Địa điểm<input name="city" maxlength="600" value="${esc(j.city)}"></label>`) +
@@ -386,23 +386,12 @@ function depositStep(data) {
 }
 function planner() {
   let all = mine(),
-    list = all.filter(
-      (j) =>
-        j.date.startsWith(filter.date || period()) &&
-        (!filter.status ||
-          (filter.status === "0"
-            ? j.status === 0
-            : paymentState(j) === filter.status)) &&
-        [j.title, j.customer, j.phone, db.users[j.client]?.name, j.city]
-          .join(" ")
-          .toLowerCase()
-          .includes((filter.q || "").toLowerCase()),
-    );
+    list = all.filter((j) => j.date.startsWith(filter.date || period()));
   return (
     title("Lịch cá nhân", btn("+ Tạo lịch", "manual()", "dark")) +
     `<div class="split planner"><section class="month-pane">
     <div class="row vn-time"><small>Giờ Việt Nam</small><strong id="vn-clock" data-date="${day()}">${clockLabel()}</strong></div>
-    ${cal(all)}<div class="load-key">${["1 job", "2 job", "3 job", "4+ job"].map((l, i) => `<span class="load-${i + 1}">${l}</span>`).join("")}</div><div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><form class="look" onsubmit="event.preventDefault();filter={...filter,...Object.fromEntries(new FormData(this))};render()"><input name="q" placeholder="Tên khách, SĐT, nội dung" value="${esc(filter.q)}">${sel("", "status", [["", "Trạng thái"], ["0", "Chờ xác nhận"], ...Object.entries(paymentLabels), ["cancelled", "Đã huỷ"]], filter.status, true)}<button>Lọc</button></form><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
+    ${cal(all)}<div class="load-key">${["1 job", "2 job", "3 job", "4+ job"].map((l, i) => `<span class="load-${i + 1}">${l}</span>`).join("")}</div><div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
   );
 }
 function openDay(d) {

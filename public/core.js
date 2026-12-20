@@ -136,6 +136,11 @@ function view(db, u) {
     pro = !!u;
   return {
     me: u,
+    passedCount: u
+      ? db.jobs.filter(
+          (j) => j.offer && (j.previous === id || j.passedBy?.includes(id)),
+        ).length
+      : 0,
     users: db.users.map(({ id, name, role, verified, locked, bio }) => ({
       id,
       name,
@@ -188,7 +193,9 @@ const handlers = new Map();
 if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   const load =
     typeof module !== "undefined" ? require : (path) => offlineRules[path];
-  ["bio"].forEach((key) => handlers.set(key, load("./modules/auth/actions")));
+  ["bio", "payout"].forEach((key) =>
+    handlers.set(key, load("./modules/auth/actions")),
+  );
   ["offer", "hide"].forEach((key) =>
     handlers.set(key, load("./modules/services/actions")),
   );

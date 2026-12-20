@@ -1043,3 +1043,23 @@ dialog .pair button {padding-inline:5px;}
  .shoot-money b {font-size:12px;}
  .shoot .row {flex-wrap:wrap;}
 }
+.overview-stats {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:24px 0;}
+.overview-stats .tile {display:flex;gap:10px;padding:18px 15px;border-radius:16px;}
+.overview-stats .tile:nth-child(3) {background:#21493e;color:#fff;}
+.overview-stats .tile strong {font-size:clamp(17px,1.35vw,25px);}
+.overview-stats .tile small:last-child {margin-top:auto;font-size:11px;}
+.six-totals {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0;}
+.six-totals strong {display:block;font-size:16px;}
+.six-totals span:first-child {color:#24674f;}
+.six-totals span:nth-child(2) {color:#995331;}
+dialog:has(#receipt) {width:min(620px,96vw);}
+.bill-tools {display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;}
+.bill-tools button {padding:10px 14px;}
+#receipt canvas {width:100%;display:block;border-radius:12px;margin:14px 0;border:1px solid #dbe1dc;}
+@media(max-width:1250px){.overview-stats{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:760px){.overview-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.overview-stats .tile:nth-child(3){grid-column:1/-1;}}
+@media print {
+ dialog:has(#receipt) > :not(#receipt){display:none!important;}
+ dialog:has(#receipt) {position:static!important;max-height:none;overflow:visible;width:100%;padding:0;}
+ #receipt canvas {max-height:260mm;object-fit:contain;border:none;}
+}
