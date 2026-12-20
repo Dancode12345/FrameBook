@@ -180,7 +180,7 @@ async function invoice(id) {
   const png = new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(Error("PNG"))), "image/png"),
   );
-  modal(`<h2>Thông tin job #${id}</h2><div class="bill-tools">
+  modal(`<h2>Hoá đơn #${id}</h2><div class="bill-tools">
  <button id="copy-bill">Sao chép</button><button class="soft" id="save-bill">Tải ảnh</button>
  ${btn("In / PDF", "window.print()")}</div>
  <small id="bill-feedback" role="status">${due ? "Kiểm tra tài khoản và số tiền trước khi gửi." : "Không có khoản cọc cần chuyển."}</small>

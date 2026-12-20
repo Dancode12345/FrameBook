@@ -40,25 +40,37 @@ function paymentState(j) {
   if (!j.offer || !j.status) return "pending";
   return j.status === 4 ? "complete" : j.paid > 0 ? "deposit" : "unpaid";
 }
-function personalCard(j) {
-  const state = paymentState(j),
-    id = j.id;
-  const extras =
-    (j.status === 1 && j.manual ? btn("Sửa lịch", `manual(${id})`) : "") +
-    (j.status > 0
-      ? passButton(j) +
-        btn(
+function moreJobActions(id) {
+  const j = job(id);
+  if (!j || j.owner !== u.id || j.status < 0) return;
+  const edit =
+    j.status === 1 && j.manual ? btn("Sửa lịch", `manual(${id})`) : "";
+  const album =
+    j.status === 4
+      ? btn(
           "Gửi album",
           `dialogForm('Gửi album','album',${id},field('Link chia sẻ HTTPS','info','url'))`,
         )
-      : "") +
-    (!j.manual ? btn("Nhắn tin", `chat(${j.client})`) : "");
+      : "";
+  const contact = j.manual ? "" : btn("Nhắn tin", `chat(${j.client})`);
+  modal(
+    title("Khác") +
+      `<div class="stack">${edit + passButton(j) + contact + album + btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button")}</div>`,
+  );
+}
+function personalCard(j) {
+  const state = paymentState(j),
+    id = j.id;
+  const heading =
+    customer(j) +
+    (j.phone ? " (" + esc(j.phone) + ")" : "") +
+    " - " +
+    [esc(j.title), esc(j.city)].filter(Boolean).join(", ");
   const status =
     j.status < 0 ? "Đã huỷ" : !j.status ? "Chờ xác nhận" : paymentLabels[state];
   return `<article class="shoot ${state}">
  <div class="row"><small>${fmt(j.date)} · ${j.start} – ${j.end}</small><mark>${status}</mark></div>
- <h3>${[customer(j), esc(j.phone)].filter(Boolean).join(" · ")}</h3>
- <div>${[esc(j.title), esc(j.city)].filter(Boolean).join(" · ")}</div>
+ <h3 class="job-heading">${heading}</h3>
  ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
  <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
  <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span>
@@ -67,12 +79,12 @@ function personalCard(j) {
    j.status >= 0
      ? `<div class="actions status-tools">
  ${!j.status ? action("Xác nhận lịch", "next", id, "dark") : btn("Cập nhật trạng thái", `paymentDialog(${id})`, "dark")}
- ${btn("Thông tin job", `invoice(${id})`, "soft")}
- ${btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button")}</div>`
-     : btn("Thông tin job", `invoice(${id})`, "soft")
+ ${btn("Hoá đơn", `invoice(${id})`, "soft")}
+ ${btn("Khác", `moreJobActions(${id})`, "soft")}</div>`
+     : btn("Hoá đơn", `invoice(${id})`, "soft")
  }
  ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noreferrer">Mở album ↗</a>` : ""}
- <div class="actions secondary">${extras}</div></article>`;
+ </article>`;
 }
 function paymentDialog(id) {
   const j = job(id),
@@ -237,7 +249,14 @@ function cal(list) {
           filter.date === d ? "selected" : "",
           d === day() ? "today" : "",
         ].join(" ");
-        const label = [fmt(d), count && count + " job", blocked && "Bận", requested && "Chờ xác nhận"].filter(Boolean).join(", ");
+        const label = [
+          fmt(d),
+          count && count + " job",
+          blocked && "Bận",
+          requested && "Chờ xác nhận",
+        ]
+          .filter(Boolean)
+          .join(", ");
         return `<button type="button" class="${cls}" aria-label="${label}" aria-pressed="${filter.date === d}" onclick="filter.date=filter.date==='${d}'?'':'${d}';render()">${i + 1}</button>`;
       },
     ).join("")}</div>`,
@@ -381,14 +400,38 @@ function depositStep(data) {
     }
   };
 }
+function scheduleTab(j) {
+  return j.status < 0 ? "cancelled" : j.status === 4 ? "complete" : "active";
+}
 function planner() {
-  let all = mine(),
-    list = all.filter((j) => j.date.startsWith(filter.date || period()));
+  const all = mine(),
+    group = filter.group || "active";
+  const scoped = all.filter(
+    (j) =>
+      j.date.startsWith(filter.date || period()) && scheduleTab(j) === group,
+  );
+  const list = scoped.filter((j) => j.offer && j.status !== 0);
+  const other = scoped.filter((j) => !j.offer || j.status === 0);
+  const tabs = [
+    ["active", "Lịch chính"],
+    ["cancelled", "Đã huỷ"],
+    ["complete", "Đã hoàn thành"],
+  ]
+    .map(
+      ([key, label]) =>
+        `<button type="button" aria-pressed="${group === key}" onclick="filter.group='${key}';render()">${label}</button>`,
+    )
+    .join("");
+  const additional = other.length
+    ? `<details class="panel"><summary>Yêu cầu và giờ bận (${other.length})</summary>${jobs(other)}</details>`
+    : "";
   return (
     title("Lịch cá nhân", btn("+ Tạo lịch", "manual()", "dark")) +
     `<div class="split planner"><section class="month-pane">
     <div class="row vn-time"><small>Giờ Việt Nam</small><strong id="vn-clock" data-date="${day()}">${clockLabel()}</strong></div>
-    ${cal(all)}<div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
+    ${cal(all)}</section><section>
+    <div class="schedule-tabs" role="group" aria-label="Nhóm lịch">${tabs}</div>
+    ${list.length ? jobs(list) : additional ? "" : empty}${additional}</section></div>`
   );
 }
 function openDay(d) {

@@ -1015,8 +1015,6 @@ dialog .pair button {padding-inline:5px;}
 .shoot-money b {font-size:14px;color:var(--tone);}
 .shoot .status-tools button {padding:10px;}
 .refund-button {background:#fff4f3;color:#a4222b;border:1px solid #f3cbca;}
-.shoot .secondary {margin-top:10px;gap:6px;}
-.shoot .secondary button {padding:6px 9px;font-size:12px;}
 .job-summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
 .job-summary .actions {margin:7px 0;}
 .job-entry {padding-bottom:8px;border-bottom:1px solid #ece9e4;overflow-wrap:anywhere;}
@@ -1054,4 +1052,25 @@ dialog:has(#receipt) {width:min(620px,96vw);}
  dialog:has(#receipt) > :not(#receipt){display:none!important;}
  dialog:has(#receipt) {position:static!important;max-height:none;overflow:visible;width:100%;padding:0;}
  #receipt canvas {max-height:260mm;object-fit:contain;border:none;}
+}
+
+.schedule-tabs {
+  display:grid;
+  grid-template-columns:1fr 1fr 1.25fr;
+  background:#eae7df;
+  border-radius:13px;
+  padding:4px;
+  gap:3px;
+}
+.schedule-tabs button {
+  color:#494942;
+  background:transparent;
+  padding:10px 3px;
+}
+.schedule-tabs [aria-pressed="true"] {background:#244b40;color:white;}
+.shoot .job-heading {font-size:clamp(15px,1.15vw,19px);line-height:1.5;}
+.planner summary {cursor:pointer;}
+@media(max-width:600px) {
+  .schedule-tabs button {font-size:clamp(10px,2.9vw,13px);}
+  .shoot .status-tools button:first-child {flex:1.85;}
 }

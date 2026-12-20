@@ -70,7 +70,7 @@ async function api(p, after) {
       shift = monthDistance(p.date);
     }
     if (["settle", "cancel", "next"].includes(p.a) && page === "jobs")
-      filter.status = "";
+      filter.group = scheduleTab(job(+p.id));
     if (p.a === "budget") month = p.month;
     if (p.a === "cash") {
       month = p.date.slice(0, 7);
