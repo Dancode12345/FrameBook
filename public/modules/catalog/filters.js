@@ -112,11 +112,23 @@ function provinceOf(city) {
   return places.get(placeKey(city));
 }
 const budgets = [
-  ["500", "500–800k", (price) => price >= 500000 && price < 800000],
-  ["800", "800–1.200k", (price) => price >= 800000 && price < 1200000],
-  ["1200", "1.200–1.500k", (price) => price >= 1200000 && price < 1500000],
-  ["1500", "1.500–2.000k", (price) => price >= 1500000 && price <= 2000000],
-  ["over", "Trên 2.000k", (price) => price > 2000000],
+  ["500", "500.000 – 800.000 ₫", (price) => price >= 500000 && price < 800000],
+  [
+    "800",
+    "800.000 – 1.200.000 ₫",
+    (price) => price >= 800000 && price < 1200000,
+  ],
+  [
+    "1200",
+    "1.200.000 – 1.500.000 ₫",
+    (price) => price >= 1200000 && price < 1500000,
+  ],
+  [
+    "1500",
+    "1.500.000 – 2.000.000 ₫",
+    (price) => price >= 1500000 && price <= 2000000,
+  ],
+  ["over", "Trên 2.000.000 ₫", (price) => price > 2000000],
 ];
 function matchesPhoto(o, filter) {
   return (

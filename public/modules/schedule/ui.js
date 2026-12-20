@@ -30,6 +30,132 @@ function quote(id) {
       btn("In / Lưu PDF", "window.print()", "dark"),
   );
 }
+const paymentLabels = {
+  unpaid: "Chưa cọc",
+  deposit: "Đã cọc",
+  complete: "Hoàn thành",
+};
+function paymentState(j) {
+  if (j.status < 0) return "cancelled";
+  if (!j.offer || !j.status) return "pending";
+  return j.status === 4 ? "complete" : j.paid > 0 ? "deposit" : "unpaid";
+}
+function personalCard(j) {
+  const state = paymentState(j),
+    id = j.id;
+  const extras =
+    btn("Phiếu PDF", `quote(${id})`) +
+    (j.status === 1 && j.manual ? btn("Sửa lịch", `manual(${id})`) : "") +
+    (j.status > 0
+      ? passButton(j) +
+        btn(
+          "Gửi album",
+          `dialogForm('Gửi album','album',${id},field('Link chia sẻ HTTPS','info','url'))`,
+        )
+      : "") +
+    (!j.manual ? btn("Nhắn tin", `chat(${j.client})`) : "");
+  const status =
+    j.status < 0 ? "Đã huỷ" : !j.status ? "Chờ xác nhận" : paymentLabels[state];
+  return `<article class="shoot ${state}">
+ <div class="row"><small>${fmt(j.date)} · ${j.start} – ${j.end}</small><mark>${status}</mark></div>
+ <h3>${esc(j.title)}</h3>
+ <div>${[customer(j), esc(j.phone), esc(j.city)].filter(Boolean).join(" · ")}</div>
+ ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
+ <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
+ <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span>
+ <span>Đã thu <b>${money(j.paid)}</b></span></div>
+ ${
+   j.status >= 0
+     ? `<div class="actions status-tools">
+ ${!j.status ? action("Xác nhận lịch", "next", id, "dark") : btn("Cập nhật trạng thái", `paymentDialog(${id})`, "dark")}
+ ${btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button")}</div>`
+     : ""
+ }
+ ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noreferrer">Mở album ↗</a>` : ""}
+ <div class="actions secondary">${extras}</div></article>`;
+}
+function paymentDialog(id) {
+  const j = job(id),
+    paid = j.paid,
+    due = j.depositDue || (paid < j.price ? paid : 0);
+  modal(
+    title("Cập nhật trạng thái") +
+      `<p>${esc(j.title)} · ${money(j.price)}</p><form>
+ ${sel("Trạng thái", "state", Object.entries(paymentLabels), paymentState(j))}
+ <div class="payment-input">${field("Tiền cọc (đồng)", "deposit", "number", due || "", "min=1 max=" + j.price)}</div>
+ <output class="booking-summary" aria-live="polite"></output><button>Xác nhận</button></form>`,
+  );
+  const f = pop.querySelector("form"),
+    state = f.elements.state,
+    input = f.elements.deposit;
+  function update() {
+    const needs = state.value === "deposit" && !due;
+    input.disabled = !needs;
+    f.querySelector(".payment-input").hidden = !needs;
+    const target =
+      state.value === "complete"
+        ? j.price
+        : state.value === "deposit"
+          ? due || +digitsOf(input.value)
+          : 0;
+    const delta = target - paid;
+    f.querySelector("output").textContent =
+      "Đã thu " +
+      money(paid) +
+      " · " +
+      (delta > 0
+        ? "Ghi thêm " + money(delta)
+        : delta < 0
+          ? "Ghi hoàn " + money(-delta)
+          : "Không phát sinh giao dịch");
+  }
+  state.onchange = update;
+  input.addEventListener("input", update);
+  update();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const submit = f.querySelector("button");
+    submit.disabled = true;
+    await api({
+      a: "settle",
+      id,
+      state: state.value,
+      deposit: +digitsOf(input.value),
+      expected: paid,
+      expectedPrice: j.price,
+      expectedStatus: j.status,
+    });
+    submit.disabled = false;
+  };
+}
+function refundDialog(id) {
+  const j = job(id);
+  modal(
+    title("Huỷ lịch và hoàn tiền?") +
+      `<p>${esc(j.title)} · ${fmt(j.date)}</p>
+ <div class="booking-summary">Số tiền ghi hoàn <b>${money(j.paid)}</b></div>
+ <p>Chi phí phát sinh vẫn được giữ lại. Bạn tự hoàn tiền cho khách, FrameBook chỉ ghi sổ.</p>
+ <div class="pair">${btn("Quay lại", "pop.close()")}${btn("Xác nhận huỷ", `api({a:'cancel',id:${id},expected:${j.paid}})`, "logout-confirm")}</div>`,
+  );
+}
+const vnTime = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+const clockLabel = () => fmt(day()) + " · " + vnTime.format(new Date());
+setInterval(() => {
+  const clock = $("#vn-clock");
+  if (!clock) return;
+  if (clock.dataset.date !== day()) {
+    render();
+    return;
+  }
+  clock.textContent = clockLabel();
+}, 1000);
+
 function jobs(list) {
   return (
     list
@@ -40,6 +166,7 @@ function jobs(list) {
           open = own || client,
           r = j.status,
           buttons = "";
+        if (own && j.offer && !j.pass) return personalCard(j);
         if (j.pass) {
           buttons = passActions(j, own, client);
         } else if (own && r >= 0 && r < 4 && j.offer) {
@@ -62,10 +189,12 @@ function jobs(list) {
           buttons += btn("Sửa lịch", "manual(" + id + ")");
         if (own && r === 4 && j.offer)
           buttons += btn("Ghi thu chi", "cashForm(" + id + ")");
-        if (open && r >= 0 && r < 2)
+        if (open && r >= 0 && r < 2 && (!j.paid || own))
           buttons += btn(
             "Hủy lịch",
-            `if(confirm('Hủy lịch này?'))api({a:'cancel',id:${id}})`,
+            own && j.offer
+              ? `refundDialog(${id})`
+              : `if(confirm('Hủy lịch này?'))api({a:'cancel',id:${id}})`,
           );
         if (open && j.offer) buttons += btn("Phiếu PDF", `quote(${id})`);
         if ((client || own) && j.offer && !j.manual)
@@ -96,22 +225,22 @@ function cal(list) {
       { length: n },
       (_, i) => {
         let d = period + "-" + String(i + 1).padStart(2, "0"),
-          entries = list.filter((j) => j.date === d && j.status >= 0),
+          entries = list.filter((j) => j.date === d && j.status > 0 && j.offer),
           count = entries.length;
+        const requested = list.some((j) => j.date === d && j.status === 0);
+        const blocked = list.some(
+          (j) => j.date === d && !j.offer && j.status > 0,
+        );
+        const cls = [
+          "day-cell",
+          "load-" + Math.min(count, 4),
+          filter.date === d ? "selected" : "",
+          d === day() ? "today" : "",
+        ].join(" ");
         return btn(
-          i +
-            1 +
-            (count
-              ? `<small>${entries[0].start}</small>${count > 1 ? "<small>" + count + " lịch</small>" : ""}`
-              : ""),
-          `if(page==='desk')page='jobs';filter.date=filter.date==='${d}'?'':'${d}';render()`,
-          filter.date === d
-            ? "dark"
-            : count
-              ? "soft"
-              : d === day()
-                ? "active"
-                : "plain",
+          `<span>${i + 1}</span>${count ? `<small>${count} job</small><small>${entries[0].start}</small>` : blocked ? "<small>Bận</small>" : requested ? "<small>Chờ</small>" : ""}`,
+          `filter.date=filter.date==='${d}'?'':'${d}';render()`,
+          cls,
         );
       },
     ).join("")}</div>`,
@@ -183,7 +312,7 @@ function manual(id = 0, draft = null) {
   const entry = pop.querySelector("form");
   entry.onsubmit = (event) => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(entry));
+    const data = valuesOf(entry);
     const fail = (message) => (pop.querySelector(".err").textContent = message);
     if (!data.customer.trim() || !data.title.trim())
       return fail("Nhập tên khách hàng và nội dung.");
@@ -210,7 +339,7 @@ function depositStep(data) {
  </div>
  ${field("Số tiền khách cần cọc (đồng)", "deposit", "number", "", "min=0 max=" + price + " step=1")}
  <output class="deposit-total" aria-live="polite"></output>
- <label class="deposit-paid"><input type="checkbox" name="paid">Đã nhận cọc · Ghi vào Sổ thu chi</label>
+ <label class="deposit-paid"><input type="checkbox" name="paid">Đã nhận cọc · Ghi vào Chi tiêu</label>
  <div class="pair"><button type="button" class="soft">Quay lại</button><button type="submit">Xác nhận</button></div>
  </form>`);
   const f = pop.querySelector("form"),
@@ -219,19 +348,22 @@ function depositStep(data) {
   let rate = null;
   function update(next) {
     rate = next;
-    if (rate !== null) input.value = depositFor(price, rate);
+    if (rate !== null) {
+      input.value = groupDong(depositFor(price, rate));
+      input.setCustomValidity("");
+    }
     for (const button of buttons)
       button.setAttribute(
         "aria-pressed",
         String(+button.dataset.rate === rate),
       );
     f.querySelector("output").textContent = input.validity.valid
-      ? "Tiền cọc: " + money(+input.value)
+      ? "Tiền cọc: " + money(+digitsOf(input.value))
       : "Nhập số tiền từ 0 đến " + money(price);
   }
   for (const button of buttons)
     button.onclick = () => update(+button.dataset.rate);
-  input.oninput = () => update(null);
+  input.addEventListener("input", () => update(null));
   update(10);
   f.querySelector(".soft").onclick = () => manual(0, data);
   f.onsubmit = async (event) => {
@@ -244,7 +376,7 @@ function depositStep(data) {
         ...data,
         a: "manual",
         depositRate: rate,
-        deposit: +input.value,
+        deposit: +digitsOf(input.value),
         depositReceived: f.elements.paid.checked,
       });
     } finally {
@@ -257,7 +389,10 @@ function planner() {
     list = all.filter(
       (j) =>
         j.date.startsWith(filter.date || period()) &&
-        (!filter.status || j.status === +filter.status) &&
+        (!filter.status ||
+          (filter.status === "0"
+            ? j.status === 0
+            : paymentState(j) === filter.status)) &&
         [j.title, j.customer, j.phone, db.users[j.client]?.name, j.city]
           .join(" ")
           .toLowerCase()
@@ -265,7 +400,9 @@ function planner() {
     );
   return (
     title("Lịch cá nhân", btn("+ Tạo lịch", "manual()", "dark")) +
-    `<div class="split"><section>${cal(all)}<div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><form class="look" onsubmit="event.preventDefault();filter={...filter,...Object.fromEntries(new FormData(this))};render()"><input name="q" placeholder="Tên khách, SĐT, nội dung" value="${esc(filter.q)}">${sel("", "status", [["", "Trạng thái"], ...states.map((v, i) => [i, v]), [-1, "Đã hủy"]], filter.status, true)}<button>Lọc</button></form><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
+    `<div class="split planner"><section class="month-pane">
+    <div class="row vn-time"><small>Giờ Việt Nam</small><strong id="vn-clock" data-date="${day()}">${clockLabel()}</strong></div>
+    ${cal(all)}<div class="load-key">${["1 job", "2 job", "3 job", "4+ job"].map((l, i) => `<span class="load-${i + 1}">${l}</span>`).join("")}</div><div class="actions">${btn("Hôm nay", "shift=0;filter={date:day()};render()") + btn("Cả tháng", "filter={};render()") + btn("Chặn giờ", "dialogForm('Chặn giờ','block',0,hours()+field('Lý do','note'))")}</div></section><section><form class="look" onsubmit="event.preventDefault();filter={...filter,...Object.fromEntries(new FormData(this))};render()"><input name="q" placeholder="Tên khách, SĐT, nội dung" value="${esc(filter.q)}">${sel("", "status", [["", "Trạng thái"], ["0", "Chờ xác nhận"], ...Object.entries(paymentLabels), ["cancelled", "Đã huỷ"]], filter.status, true)}<button>Lọc</button></form><b>${filter.date ? fmt(filter.date) : period().split("-").reverse().join("/")} · ${list.length} lịch</b>${jobs(list)}</section></div>`
   );
 }
 function openDay(d) {

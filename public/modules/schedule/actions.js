@@ -21,7 +21,80 @@ module.exports = function handle({
   received,
   depositFor,
 }) {
+  // Ghi chênh lệch theo số đã nhận, không sửa lịch sử thu chi cũ.
+  function adjust(target, category) {
+    const paid = received(db, j.id);
+    const delta = target - paid;
+    if (!delta) return;
+    if (delta > 0) {
+      db.cash.unshift({
+        owner: id,
+        job: j.id,
+        date: day(),
+        price: delta,
+        category,
+        name: category + " • " + j.title,
+        automatic: true,
+      });
+      return;
+    }
+    // Nếu đã pass lịch, hoàn đúng số tiền từng người từng nhận.
+    const balances = new Map();
+    for (const c of db.cash)
+      if (!c.void && c.job === j.id && (c.price > 0 || c.refund))
+        balances.set(c.owner, (balances.get(c.owner) || 0) + c.price);
+    let left = -delta;
+    for (const [owner, value] of balances) {
+      const amount = Math.min(left, value);
+      if (amount > 0)
+        db.cash.unshift({
+          owner,
+          job: j.id,
+          date: day(),
+          price: -amount,
+          category: "Hoàn tiền",
+          name: "Hoàn tiền • " + j.title,
+          automatic: true,
+          refund: true,
+        });
+      left -= amount;
+      if (!left) break;
+    }
+  }
   switch (a) {
+    case "settle": {
+      check(
+        own && j.offer && j.status >= 1 && !j.pass,
+        "Không thể cập nhật lịch này",
+      );
+      check(["unpaid", "deposit", "complete"].includes(p.state));
+      const paid = received(db, j.id);
+      if (p.expected !== undefined)
+        check(
+          p.expected === paid &&
+            p.expectedPrice === j.price &&
+            p.expectedStatus === j.status,
+          "Lịch đã thay đổi. Hãy tải lại trang.",
+        );
+      const due =
+        j.depositDue || (paid > 0 && paid < j.price ? paid : Number(p.deposit));
+      if (p.state === "deposit")
+        check(
+          Number.isSafeInteger(due) && due > 0 && due <= j.price,
+          "Hãy nhập số tiền cọc hợp lệ",
+        );
+      if (j.status === 4 && p.state !== "complete") free(id, j);
+      if (p.state === "deposit" && !j.depositDue) j.depositDue = due;
+      if (p.state === "complete" && !j.depositDue && paid > 0 && paid < j.price)
+        j.depositDue = paid;
+      adjust(
+        p.state === "complete" ? j.price : p.state === "deposit" ? due : 0,
+        p.state === "complete" ? "Tiền công" : "Đặt cọc",
+      );
+      j.status = p.state === "complete" ? 4 : 1;
+      j.settled = true;
+      break;
+    }
     case "manual":
     case "move": {
       check(
@@ -110,6 +183,7 @@ module.exports = function handle({
           job: b.id,
           name: "Cọc • " + data.title,
           category: "Đặt cọc",
+          automatic: true,
         });
       break;
     }
@@ -149,7 +223,20 @@ module.exports = function handle({
       break;
     }
     case "cancel":
-      check((own || client) && [0, 1].includes(j.status));
+      check(
+        (own && j.offer && j.status >= 0) ||
+          ((own || client) && [0, 1].includes(j.status)),
+      );
+      if (j.offer) {
+        const paid = received(db, j.id);
+        if (p.expected !== undefined)
+          check(p.expected === paid, "Số tiền đã thay đổi. Hãy tải lại trang.");
+        check(
+          !paid || (own && p.expected === paid),
+          "Chủ lịch cần xác nhận số tiền hoàn.",
+        );
+        adjust(0);
+      }
       j.status = -1;
       delete j.pass;
       delete j.ready;
@@ -158,6 +245,10 @@ module.exports = function handle({
     case "next":
       check(own && j.offer && j.status >= 0 && j.status < 4 && !j.pass);
       if (!j.status) free(id, j);
+      if (j.status === 3) {
+        adjust(j.price, "Tiền công");
+        j.settled = true;
+      }
       j.status++;
       break;
     case "album":

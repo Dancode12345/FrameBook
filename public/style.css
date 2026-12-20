@@ -990,3 +990,56 @@ dialog .pair button {padding-inline:5px;}
   font-size: 13px;
   line-height: 20px;
 }
+
+/* Lịch cá nhân */
+.split.planner {
+  grid-template-columns: minmax(360px, 0.92fr) minmax(0, 1.08fr);
+  gap: 24px;
+}
+.planner > section { min-width: 0; }
+.month-pane {position:sticky;top:100px;}
+.vn-time {color:#26493e; font-variant-numeric:tabular-nums;}
+.planner .calendar {grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}
+.calendar .day-cell {min-height:65px;border:1px solid transparent;transform:none;}
+.load-0 {background:#f6f5f1;color:#333;}
+.load-1 {background:#cfefdb;color:#125c36;}
+.load-2 {background:#d6e8ff;color:#144d9b;}
+.load-3 {background:#ffe89d;color:#725005;}
+.load-4 {background:#ffcfcf;color:#9b1923;}
+.calendar .today {border-color:#b38a4f;text-decoration:underline;}
+.calendar .selected {outline:2px solid #203e36;outline-offset:1px;}
+.load-key {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px;}
+.load-key span {font-size:12px;font-weight:600;text-align:center;border-radius:7px;padding:6px 0;}
+.planner .look {margin-top:0;}
+.shoot {--tone:#655944;--wash:#f4efe7;border-left:4px solid var(--tone);padding:18px;margin:12px 0;overflow-wrap:anywhere;}
+.shoot.unpaid {--tone:#ad2330;--wash:#ffeaeb;}
+.shoot.deposit {--tone:#1558a3;--wash:#e6f2ff;}
+.shoot.complete {--tone:#137045;--wash:#e2f5eb;}
+.shoot.cancelled {--tone:#595959;--wash:#efefef;}
+.shoot mark {background:var(--wash);color:var(--tone);font-weight:600;}
+.shoot h3 {margin:6px 0;}
+.shoot-money {display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;background:var(--wash);padding:12px;border-radius:10px;margin:14px 0;font-size:12px;}
+.shoot-money b {font-size:14px;color:var(--tone);}
+.shoot .status-tools button {padding:10px;}
+.refund-button {background:#fff4f3;color:#a4222b;border:1px solid #f3cbca;}
+.shoot .secondary {margin-top:10px;gap:6px;}
+.shoot .secondary button {padding:6px 9px;font-size:12px;}
+.job-summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;}
+.job-summary .actions {margin:7px 0;}
+.job-entry {padding-bottom:8px;border-bottom:1px solid #ece9e4;overflow-wrap:anywhere;}
+.job-entry strong {flex:none;}
+@media(max-width:1020px) {
+ .split.planner {grid-template-columns:100%;}
+ .month-pane {position:static;}
+}
+@media(max-width:600px) {
+ .planner .calendar {gap:4px;}
+ .calendar .day-cell {min-height:54px;border-radius:6px;}
+ .planner .calendar small {font-size:9px;}
+ .shoot {padding:12px;}
+ .shoot .status-tools {gap:6px;}
+ .shoot .status-tools button {font-size:12px;padding:9px 6px;flex:1;}
+ .shoot-money {gap:7px;}
+ .shoot-money b {font-size:12px;}
+ .shoot .row {flex-wrap:wrap;}
+}

@@ -322,3 +322,70 @@ test("Tasks validate dates, times, content and locations", () => {
   assert.equal(d.tasks[0].place, p.place);
   assert.equal(view(d, d.users[2]).tasks.length, 0);
 });
+
+test("Deposit, balance and refund are applied once, expenses survive cancellation", () => {
+  const [d, run] = setup(),
+    job = 3;
+  run(1, "manual", 0, {
+    ...sessionData(d),
+    price: 1500000,
+    depositRate: 20,
+    depositReceived: false,
+  });
+  const rows = () => d.cash.filter((c) => c.job === job && !c.void);
+  const net = () => rows().reduce((total, c) => total + c.price, 0);
+  const settle = (state) => run(1, "settle", job, { state });
+  assert.equal(net(), 0);
+  settle("deposit");
+  settle("deposit");
+  assert.equal(net(), 300000);
+  assert.throws(() => run(1, "cancel", job, { expected: 0 }));
+  settle("complete");
+  settle("complete");
+  assert.deepEqual(
+    rows().map((c) => c.price),
+    [1200000, 300000],
+  );
+  run(1, "cash", 0, {
+    job,
+    name: "Thuê đèn",
+    price: 154000,
+    out: "Chi",
+    date: d.cash[0].date,
+  });
+  assert.equal(net(), 1346000);
+  run(1, "cancel", job, { expected: 1500000 });
+  assert.equal(net(), -154000);
+  assert.equal(view(d, d.users[1]).jobs.find((j) => j.id === job).paid, 0);
+  assert.throws(() => run(1, "cancel", job, { expected: 0 }));
+  assert.throws(() => settle("complete"));
+  assert.throws(() => run(1, "void", 0, { uid: d.cash.length }));
+});
+test("Deposit-only refund and owner checks", () => {
+  const [d, run] = setup();
+  run(1, "manual", 0, sessionData(d));
+  assert.throws(() => run(2, "settle", 3, { state: "complete" }));
+  assert.throws(() => run(2, "cancel", 3, { expected: 300000 }));
+  run(1, "settle", 3, { state: "deposit" });
+  run(1, "cancel", 3, { expected: 300000 });
+  assert.deepEqual(
+    d.cash.filter((c) => c.job === 3).map((c) => c.price),
+    [-300000, 300000],
+  );
+});
+test("Direct completion and correcting an incorrect status keep the net paid amount", () => {
+  const [d, run] = setup();
+  run(1, "manual", 0, { ...sessionData(d), depositReceived: false });
+  const paid = () => view(d, d.users[1]).jobs.find((j) => j.id === 3).paid;
+  for (const [state, value] of [
+    ["complete", 2000000],
+    ["deposit", 300000],
+    ["unpaid", 0],
+    ["deposit", 300000],
+    ["complete", 2000000],
+  ]) {
+    run(1, "settle", 3, { state });
+    assert.equal(paid(), value);
+  }
+  assert.throws(() => run(1, "settle", 3, { state: "other" }));
+});

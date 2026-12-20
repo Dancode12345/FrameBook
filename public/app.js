@@ -69,6 +69,8 @@ async function api(p, after) {
       page = "jobs";
       shift = monthDistance(p.date);
     }
+    if (["settle", "cancel", "next"].includes(p.a) && page === "jobs")
+      filter.status = "";
     if (p.a === "budget") month = p.month;
     if (p.a === "cash") {
       month = p.date.slice(0, 7);
@@ -78,6 +80,7 @@ async function api(p, after) {
     if (after) nav(after);
     else render();
     if (p.a !== "read") notify("Đã cập nhật thành công");
+    return true;
   } catch (e) {
     notify(e.message);
     if (pop.open) {
@@ -102,8 +105,39 @@ function modal(html) {
   pop.scrollTop = 0;
   icons();
 }
+const digitsOf = (value) => String(value).replace(/[^0-9]/g, "");
+function groupDong(value) {
+  const digits = digitsOf(value);
+  return digits
+    ? digits.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+    : "";
+}
+function formatDong(input) {
+  const before = input.selectionStart;
+  const count = digitsOf(input.value.slice(0, before)).length;
+  input.value = groupDong(input.value);
+  let pos = 0,
+    seen = 0;
+  while (pos < input.value.length && seen < count)
+    if (input.value[pos++] !== ".") seen++;
+  input.setSelectionRange(pos, pos);
+  const n = +digitsOf(input.value);
+  input.setCustomValidity(
+    n < +input.min || n > +input.max
+      ? "Số tiền từ " + money(+input.min) + " đến " + money(+input.max)
+      : "",
+  );
+}
+function valuesOf(form) {
+  const values = Object.fromEntries(new FormData(form));
+  for (const input of form.querySelectorAll("[data-dong]"))
+    values[input.name] = digitsOf(input.value);
+  return values;
+}
 const field = (label, k, type = "text", value = "", attr = "") =>
-    `<label>${label}<input name="${k}" type="${type}" value="${esc(value)}" required ${attr}></label>`,
+    type === "number" && ["price", "deposit"].includes(k)
+      ? `<label>${label}<input data-dong type="text" inputmode="numeric" name="${k}" value="${groupDong(value)}" required min="${attr.includes("min=0") ? 0 : 1}" max="${attr.match(/max=(\d+)/)?.[1] || 1e11}" oninput="formatDong(this)"></label>`
+      : `<label>${label}<input name="${k}" type="${type}" value="${esc(value)}" required ${attr}></label>`,
   sel = (label, k, list, val = "", opt = false) =>
     `<label>${label}<select name="${k}" ${opt ? "" : "required"}>${list
       .map((item, i) => {
@@ -112,7 +146,7 @@ const field = (label, k, type = "text", value = "", attr = "") =>
       })
       .join("")}</select></label>`,
   form = (a, fields, label = "Lưu thay đổi", id = "", after = "") =>
-    `<form onsubmit="event.preventDefault();api({a:'${a}',id:'${id}',...Object.fromEntries(new FormData(this))},'${after}')">${fields}<button>${label}</button></form>`,
+    `<form onsubmit="event.preventDefault();api({a:'${a}',id:'${id}',...valuesOf(this)},'${after}')">${fields}<button>${label}</button></form>`,
   info = (label) =>
     `<label>${label}<textarea name="info" maxlength="600" required></textarea></label>`,
   amount = () => field("Số tiền (đồng)", "price", "number", "", "min=1"),
@@ -154,7 +188,7 @@ const links = () =>
     ["offers", "camera", "Gói dịch vụ"],
     ["crm", "users", "Khách hàng"],
     ["chat", "messages-square", "Tin nhắn"],
-    ["cash", "wallet", "Sổ thu chi"],
+    ["cash", "wallet", "Chi tiêu"],
   ]
     .map(([k, i, l]) => go(icon(i) + l, k, k === page ? "active" : "plain"))
     .join("") + btn(icon("log-out") + "Đăng xuất", "confirmLogout()", "plain");

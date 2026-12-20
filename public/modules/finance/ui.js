@@ -26,6 +26,8 @@ function picker() {
 }
 const categories = [
   "Đặt cọc",
+  "Tiền công",
+  "Chi phí job",
   "Chụp ảnh",
   "Hậu kỳ",
   "Thiết bị",
@@ -115,7 +117,7 @@ function filteredCash() {
 function ledger() {
   let rows = filteredCash();
   return (
-    title("Sổ thu chi", btn("+ Ghi giao dịch", "cashForm()", "dark")) +
+    title("Chi tiêu", btn("+ Ghi giao dịch", "cashForm()", "dark")) +
     picker() +
     metrics() +
     '<div class="split">' +
@@ -138,7 +140,10 @@ function ledger() {
       sel(
         "",
         "cat",
-        [["", "Mọi danh mục"], ...categories.map((x) => [x, x])],
+        [
+          ["", "Mọi danh mục"],
+          ...[...categories, "Hoàn tiền"].map((x) => [x, x]),
+        ],
         financeFilter.cat,
         true,
       )
@@ -147,10 +152,11 @@ function ledger() {
       rows
         .map(
           (c) =>
-            `<div class="line"><span>${esc(c.name)}<small>${fmt(c.date)} · ${esc(c.category || "Khác")} ${c.job ? " · #" + c.job : ""}</small></span><strong class="${c.price < 0 ? "loss" : "gain"}">${money(c.price)}</strong><div class="actions">${btn("Sửa", `cashForm(0,${c.uid})`) + btn("Hủy", `if(confirm('Hủy giao dịch này?'))api({a:'void',uid:${c.uid}})`)}</div></div>`,
+            `<div class="line"><span>${esc(c.name)}<small>${fmt(c.date)} · ${esc(c.category || "Khác")} ${c.job ? " · #" + c.job : ""}</small></span><strong class="${c.price < 0 ? "loss" : "gain"}">${money(c.price)}</strong><div class="actions">${c.automatic || (c.price > 0 && (job(c.job)?.settled || job(c.job)?.status === -1 || (job(c.job)?.owner !== u.id && c.job))) ? "" : btn("Sửa", `cashForm(0,${c.uid})`) + btn("Hủy", `if(confirm('Hủy giao dịch này?'))api({a:'void',uid:${c.uid}})`)}</div></div>`,
         )
         .join("") || "Chưa có giao dịch phù hợp.",
-    )
+    ) +
+    jobLedger()
   );
 }
 function downloadCSV(file, rows) {
@@ -193,4 +199,67 @@ function csv() {
       c.job || "",
     ]),
   ]);
+}
+
+function jobTotals(id) {
+  const rows = db.cash.filter((c) => c.job === id);
+  const income = rows.filter((c) => c.price > 0),
+    expenses = rows.filter((c) => c.price < 0 && !c.refund),
+    refunds = rows.filter((c) => c.refund);
+  return { income, expenses, refunds, net: sum(rows) };
+}
+function netLabel(value) {
+  return `<strong class="${value < 0 ? "loss" : "gain"}">(${value > 0 ? "+" : ""}${money(value)})</strong>`;
+}
+function jobLedger() {
+  const items = ownJobs()
+    .filter((j) => j.status !== 0)
+    .reverse();
+  return (
+    title("Thu chi từng job") +
+    "<p>Tất cả các tháng · Thực nhận = Thu − Hoàn tiền − Chi phí</p>" +
+    (items
+      .map((j) => {
+        const { income, expenses, refunds, net } = jobTotals(j.id);
+        return `<div class="panel job-summary"><div>
+ <small>#${j.id} · ${fmt(j.date)} · ${customer(j)} ${j.status < 0 ? "· Đã huỷ" : ""}</small>
+ <div class="actions"><b>${esc(j.title)}</b>${netLabel(net)}</div>
+ <small>Thu ${money(sum(income))} · Chi ${money(Math.abs(sum(expenses)))}${refunds.length ? " · Hoàn " + money(-sum(refunds)) : ""}</small></div>
+ ${btn("Xem xét", `reviewJob(${j.id})`)}</div>`;
+      })
+      .join("") || empty)
+  );
+}
+function reviewJob(id) {
+  const j = job(id),
+    { income, expenses, refunds, net } = jobTotals(id);
+  const section = (
+    label,
+    rows,
+  ) => `<h3 class="row">${label}<strong>${money(Math.abs(sum(rows)))}</strong></h3>
+ ${rows.map((c) => `<div class="row job-entry"><span>${esc(c.name)}<small>${fmt(c.date)}</small></span><strong>${money(Math.abs(c.price))}</strong></div>`).join("") || "<small>Chưa phát sinh</small>"}`;
+  modal(`<small>#${id} · ${fmt(j.date)} · ${customer(j)}</small><h2>${esc(j.title)}</h2>
+ <div class="booking-summary row">Thực nhận ${netLabel(net)}</div>
+ ${section("Thu", income)}${refunds.length ? section("Hoàn tiền", refunds) : ""}
+ ${section("Chi", expenses)}
+ <form>${field("Nội dung chi phí", "name", "text", "", "maxlength=600")}${amount()}<button>Thêm khoản chi</button></form>`);
+  const f = pop.querySelector("form");
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const submit = f.querySelector("button");
+    if (submit.disabled) return;
+    submit.disabled = true;
+    if (
+      await api({
+        a: "cash",
+        job: id,
+        out: "Chi",
+        category: "Chi phí job",
+        date: day(),
+        ...valuesOf(f),
+      })
+    )
+      reviewJob(id);
+    submit.disabled = false;
+  };
 }

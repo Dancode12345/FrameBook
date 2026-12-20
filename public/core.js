@@ -126,7 +126,9 @@ const received = (db, job, exclude) =>
   db.cash.reduce(
     (sum, c) =>
       sum +
-      (c !== exclude && !c.void && c.job === job && c.price > 0 ? c.price : 0),
+      (c !== exclude && !c.void && c.job === job && (c.price > 0 || c.refund)
+        ? c.price
+        : 0),
     0,
   );
 function view(db, u) {
@@ -191,6 +193,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
     handlers.set(key, load("./modules/services/actions")),
   );
   [
+    "settle",
     "manual",
     "move",
     "book",

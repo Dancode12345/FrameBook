@@ -32,7 +32,19 @@ module.exports = function handle({
     case "cash": {
       check(pro);
       let old = p.uid ? db.cash[db.cash.length - Number(p.uid)] : null;
-      if (p.uid || a === "void") check(old && old.owner === id && !old.void);
+      if (p.uid || a === "void") {
+        check(old && old.owner === id && !old.void);
+        const linked = db.jobs.find((x) => x.id === old.job);
+        check(
+          !old.automatic &&
+            !(
+              old.price > 0 &&
+              linked &&
+              (linked.settled || linked.status === -1 || linked.owner !== id)
+            ),
+          "Khoản thu này gắn với trạng thái lịch.",
+        );
+      }
       if (a === "void") {
         old.void = true;
         break;
@@ -48,7 +60,9 @@ module.exports = function handle({
       const signed = amount() * (p.out === "Chi" ? -1 : 1);
       if (b && signed > 0)
         check(
-          b.status >= 1 && received(db, job, old) + signed <= b.price,
+          b.status >= 1 &&
+            !b.settled &&
+            received(db, job, old) + signed <= b.price,
           "Lịch chưa xác nhận, đã hủy hoặc số tiền vượt giá trị lịch",
         );
       let entry = {
