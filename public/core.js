@@ -1,19 +1,7 @@
-const types = [
-    "Ảnh cưới",
-    "Chân dung",
-    "Kỷ yếu",
-    "Sự kiện",
-    "Cặp đôi",
-    "Cho thuê",
-  ],
-  cities = [
-    "Đà Nẵng",
-    "Hội An",
-    "Huế",
-    "Nha Trang",
-    "Hà Nội",
-    "TP. Hồ Chí Minh",
-  ];
+const types =
+  typeof module !== "undefined"
+    ? require("./modules/catalog/filters").serviceNames
+    : serviceNames;
 const day = (n = 0) =>
   new Date(Date.now() + 25200000 + n * 86400000).toISOString().slice(0, 10);
 function seed() {

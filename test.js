@@ -206,3 +206,55 @@ test("Photographers manage their own services, tasks and conversations", () => {
   assert.equal(view(d, d.users[1]).msgs.length, 1);
   assert.equal(view(d, d.users[4]).msgs.length, 0);
 });
+const catalog = require("./public/modules/catalog/filters");
+test("63 provinces in 2024 and legacy locations", () => {
+  assert.equal(new Set(catalog.provinces).size, 63);
+  for (const name of catalog.provinces)
+    assert.equal(catalog.provinceOf(name), name);
+  for (const [city, region] of [
+    ["Huế", "Thừa Thiên Huế"],
+    ["Nha Trang", "Khánh Hòa"],
+    ["Hội An", "Quảng Nam"],
+    ["TP.HCM", "TP. Hồ Chí Minh"],
+  ])
+    assert.equal(catalog.provinceOf(city), region);
+});
+test("Budget thresholds do not overlap", () => {
+  for (const [price, key] of [
+    [499999, ""],
+    [500000, "500"],
+    [799999, "500"],
+    [800000, "800"],
+    [1199999, "800"],
+    [1200000, "1200"],
+    [1499999, "1200"],
+    [1500000, "1500"],
+    [2000000, "1500"],
+    [2000001, "over"],
+  ]) {
+    assert.deepEqual(
+      catalog.budgets.filter(([, , ok]) => ok(price)).map(([id]) => id),
+      key ? [key] : [],
+    );
+  }
+});
+test("All 12 services can be created and filtered independently from rentals", () => {
+  const [db, run] = setup();
+  assert.equal(new Set(catalog.photoServices.map(([id]) => id)).size, 12);
+  for (const [type, title] of catalog.photoServices) {
+    run(1, "offer", 0, {
+      type,
+      title,
+      city: "Khánh Hòa",
+      price: 800000,
+      info: "Gói chụp",
+    });
+    const filter = { type: String(type), city: "Khánh Hòa", price: "800" };
+    assert.deepEqual(
+      db.offers.filter((o) => catalog.matchesPhoto(o, filter)),
+      [db.offers.at(-1)],
+    );
+  }
+  assert(!catalog.matchesPhoto({ type: 5 }, {}));
+  assert(!catalog.matchesPhoto({ type: 1, hidden: true }, {}));
+});

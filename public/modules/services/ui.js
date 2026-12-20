@@ -3,9 +3,12 @@ function offer() {
     title("Đăng dịch vụ") +
       form(
         "offer",
-        sel("Danh mục", "type", types) +
+        sel("Danh mục", "type", serviceCatalog) +
           field("Tên gói", "title") +
-          field("Khu vực", "city") +
+          sel("Khu vực", "city", [
+            ["", "Chọn tỉnh, thành"],
+            ...provinceOptions,
+          ]) +
           amount() +
           info("Nội dung gói"),
         "Đăng gói",

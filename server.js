@@ -44,7 +44,9 @@ const server = require("node:http").createServer(async (req, res) => {
         }[file.split(".").pop()];
       check(
         type &&
-          (/^[\w.-]+$/.test(file) || /^modules\/[a-z-]+\/ui\.js$/.test(file)),
+          (file === "modules/catalog/filters.js" ||
+            /^[\w.-]+$/.test(file) ||
+            /^modules\/[a-z-]+\/ui\.js$/.test(file)),
       );
       let body = readFileSync(__dirname + "/public/" + file);
       res.setHeader("Content-Type", type);

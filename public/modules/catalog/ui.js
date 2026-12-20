@@ -1,18 +1,13 @@
 function search() {
   return `<form class="search" onsubmit="event.preventDefault();filter=Object.fromEntries(new FormData(this));page='find';render();scrollTo(0,0)">
-<div>${icon("camera") + sel("Dịch vụ", "type", [["", "Tất cả dịch vụ"], ...types.slice(0, 5).map((x, i) => [i, x])], filter.type, true)}</div>
-<div>${icon("map-pin") + sel("Địa điểm", "city", [["", "Mọi khu vực"], ...[...new Set(cities.concat(db.offers.map((x) => x.city)))].map((x) => [x, x])], filter.city, true)}</div>
+<div>${icon("camera") + sel("Dịch vụ", "type", [["", "Tất cả dịch vụ"], ...photoServices], filter.type, true)}</div>
+<div>${icon("map-pin") + sel("Địa điểm", "city", [["", "Mọi khu vực"], ...provinceOptions], filter.city, true)}</div>
 <div>${
     icon("wallet") +
     sel(
       "Ngân sách",
       "price",
-      [
-        ["", "Mọi mức giá"],
-        [1000000, "Đến 1 triệu"],
-        [3000000, "Đến 3 triệu"],
-        [5000000, "Đến 5 triệu"],
-      ],
+      [["", "Mọi mức giá"], ...budgets],
       filter.price,
       true,
     )
@@ -68,14 +63,7 @@ function home() {
   </main>`;
 }
 function available() {
-  return db.offers.filter(
-    (o) =>
-      !o.hidden &&
-      o.type !== 5 &&
-      (!filter.type || +filter.type === o.type) &&
-      (!filter.city || filter.city === o.city) &&
-      (!filter.price || o.price <= +filter.price),
-  );
+  return db.offers.filter((o) => matchesPhoto(o, filter));
 }
 function detail(id) {
   let o = db.offers.find((x) => x.id === id),

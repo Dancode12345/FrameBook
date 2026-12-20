@@ -18,7 +18,10 @@ const $ = (s) => document.querySelector(s),
   title = (s, r = "") => `<div class="row"><h2>${s}</h2>${r}</div>`,
   empty = '<div class="panel">Chưa có dữ liệu phù hợp.</div>',
   nameOf = (id) => esc(db.users[id]?.name),
-  pic = (n) => `<img src="${n}.webp" alt="${types[n]}">`;
+  pic = (type) => {
+    const n = serviceImages[type] ?? 0;
+    return `<img src="${n}.webp" alt="${types[type]}">`;
+  };
 let db,
   u,
   page = "home",
