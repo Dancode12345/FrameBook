@@ -436,3 +436,26 @@ test("Invoice requests only outstanding deposits and uses a valid transfer check
     }
   assert.equal(crc, parseInt(payload.slice(-4), 16));
 });
+test("Overview uses shoot dates, payment dates and job-only lifetime receipts", () => {
+  const totals = require("node:vm").runInNewContext(
+    require("node:fs").readFileSync(
+      __dirname + "/public/modules/dashboard/ui.js",
+      "utf8",
+    ) + "\n;dashboardTotals",
+  );
+  const jobs = [{ date: "2027-01-02" }, { date: "2026-12-22" }];
+  const cash = [
+    { job: 1, date: "2026-12-30", price: 300000 },
+    { job: 1, date: "2027-01-02", price: 1200000 },
+    { job: 1, date: "2027-01-02", price: -154000 },
+    { job: 0, date: "2027-01-03", price: 50000 },
+    { job: 3, date: "2026-12-28", price: 250000 },
+    { job: 3, date: "2027-01-05", price: -250000, refund: true },
+    { job: 1, date: "2027-01-06", price: 10000, void: true },
+  ];
+  const result = totals(jobs, cash, 3, "2027-01");
+  assert.equal(result.monthlyJobs, 1);
+  assert.equal(result.monthlyIncome, 1000000);
+  assert.equal(result.lifetimeJobs, 5);
+  assert.equal(result.lifetimeIncome, 1500000);
+});

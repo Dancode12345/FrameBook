@@ -75,32 +75,44 @@ function spending() {
     }`,
   );
 }
+function dashboardTotals(jobs, cash, passedCount, current) {
+  const receipts = cash.filter((c) => !c.void && (c.price > 0 || c.refund));
+  const total = (rows) => rows.reduce((n, c) => n + c.price, 0);
+  return {
+    monthlyJobs: jobs.filter((j) => j.date.startsWith(current)).length,
+    monthlyIncome: total(receipts.filter((c) => c.date.startsWith(current))),
+    lifetimeJobs: jobs.length + passedCount,
+    lifetimeIncome: total(receipts.filter((c) => c.job > 0)),
+  };
+}
 function overview() {
   const current = day().slice(0, 7);
-  const prior = new Date(current + "-01T00:00:00Z");
-  prior.setUTCMonth(prior.getUTCMonth() - 1);
-  const last = prior.toISOString().slice(0, 7),
-    label = last.slice(5) + "/" + last.slice(0, 4);
   const jobs = ownJobs().filter((j) => j.status > 0);
-  const netReceived = (prefix) =>
-    sum(
-      db.cash.filter(
-        (c) => c.date.startsWith(prefix) && (c.price > 0 || c.refund),
-      ),
-    );
+  const totals = dashboardTotals(jobs, db.cash, db.passedCount, current);
   const numbers = [
-    ["Job đã nhận", jobs.length, "Lịch đã xác nhận, chưa huỷ"],
-    ["Job đã pass", db.passedCount, "Đã bàn giao cho người khác"],
     [
-      "Số tiền đã nhận",
-      money(netReceived("")),
-      "Tất cả các tháng, đã trừ hoàn tiền",
+      "Job tháng này",
+      totals.monthlyJobs,
+      "Theo ngày chụp · " + current.slice(5) + "/" + current.slice(0, 4),
+      "calendar-days",
     ],
-    ["Tiền thu tháng trước", money(netReceived(last)), label],
     [
-      "Job tháng trước",
-      jobs.filter((j) => j.date.startsWith(last)).length,
-      label + " · Theo ngày chụp",
+      "Tiền thu tháng này",
+      money(totals.monthlyIncome),
+      "Theo ngày thu, đã trừ hoàn tiền",
+      "arrow-down-left",
+    ],
+    [
+      "Số job tích luỹ",
+      totals.lifetimeJobs,
+      jobs.length + " job đã nhận · " + db.passedCount + " job đã pass",
+      "camera",
+    ],
+    [
+      "Tổng tiền tích luỹ",
+      money(totals.lifetimeIncome),
+      "Tiền cọc và tiền công sau hoàn tiền",
+      "wallet",
     ],
   ];
   const upcoming = jobs
@@ -113,8 +125,7 @@ function overview() {
     .slice(0, 5);
   return `<div class="tag">${fmt(day())} · Photographer</div>
  ${title("Xin chào, " + esc(u.name), toolsBar())}
- <div class="overview-stats">${numbers.map(([name, value, hint]) => `<div class="tile"><small>${name}</small><strong>${value}</strong><small>${hint}</small></div>`).join("")}</div>
- <div class="split"><section>${chart(current)}</section><section>${panel(
+ <div class="overview-layout"><section class="overview-main">${panel(
    title("Lịch sắp tới", go("Xem lịch", "jobs")) +
      (upcoming
        .map((j) =>
@@ -125,6 +136,12 @@ function overview() {
          ),
        )
        .join("") || "<p>Chưa có lịch sắp tới.</p>"),
- )}</section></div>
+ )}${chart(current)}</section>
+ <section class="overview-stats" aria-label="Thống kê công việc">${numbers
+   .map(
+     ([name, value, hint, symbol]) =>
+       `<div class="overview-card"><div class="row">${name}${icon(symbol)}</div><strong>${value}</strong><small>${hint}</small></div>`,
+   )
+   .join("")}</section></div>
  <div class="actions">${btn("Tài khoản nhận cọc", "payoutForm()") + btn("Sửa giới thiệu", "dialogForm('Cập nhật','bio',0,info('Giới thiệu bản thân'))") + btn(icon("refresh-cw") + " Làm mới", "api({a:'read'})")}</div>`;
 }
