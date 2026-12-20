@@ -1,7 +1,7 @@
 const { DatabaseSync } = require("node:sqlite"),
   { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto"),
   { readFileSync } = require("node:fs"),
-  { seed, view, act, check } = require("./public/core");
+  { migrate, seed, view, act, check } = require("./public/core");
 const sql = new DatabaseSync(process.env.DB_FILE || "framebook.db"),
   sessions = new Map(),
   token = () => randomBytes(32).toString("hex");
@@ -20,7 +20,7 @@ function account(email, id, pass) {
     .run(email, id, salt, scryptSync(pass, salt, 64));
 }
 let row = sql.prepare("SELECT data FROM state").get();
-let db = row ? JSON.parse(row.data) : seed();
+let db = row ? migrate(JSON.parse(row.data)) : seed();
 if (!row) {
   sql.exec("BEGIN");
   db.users.forEach((u) =>
@@ -42,7 +42,10 @@ const server = require("node:http").createServer(async (req, res) => {
           webp: "image/webp",
           woff2: "font/woff2",
         }[file.split(".").pop()];
-      check(type && /^[\w.-]+$/.test(file));
+      check(
+        type &&
+          (/^[\w.-]+$/.test(file) || /^modules\/[a-z-]+\/ui\.js$/.test(file)),
+      );
       let body = readFileSync(__dirname + "/public/" + file);
       res.setHeader("Content-Type", type);
       return res.end(body);
@@ -76,14 +79,14 @@ const server = require("node:http").createServer(async (req, res) => {
           !acct &&
             /^\S+@\S+\.\S+$/.test(email) &&
             pass.length >= 8 &&
-            [0, 1, 2, 3].includes(+p.role) &&
+            (p.role === undefined || p.role === "Photographer") &&
             p.name?.trim(),
           "Email đã dùng hoặc dữ liệu không hợp lệ. Mật khẩu từ 8 ký tự.",
         );
         u = {
           id: db.users.length,
           name: p.name.trim().slice(0, 60),
-          role: +p.role,
+          role: "Photographer",
         };
         sql.exec("BEGIN");
         try {

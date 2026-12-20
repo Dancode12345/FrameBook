@@ -9,25 +9,35 @@ let css = read("style.css").replace(
   /url\(([^)]+)\)/g,
   (_, f) => "url(" + data(f.replace(/['"]/g, "")) + ")",
 );
-let js = read("app.js")
-  .replace('location.protocol === "file:"', "true")
-  .replace("${n}.webp", "${images[n]}")
-  .replace("${[0, 4, 3][slide]}.webp", "${images[[0, 4, 3][slide]]}");
-let html = read("index.html")
+const rules = fs
+  .readdirSync("public/modules")
+  .map((name) => {
+    const path = "modules/" + name + "/actions";
+    if (!fs.existsSync("public/" + path + ".js")) return "";
+    return (
+      'offlineRules["./' +
+      path +
+      '"] = (()=>{const module={};\n' +
+      read(path + ".js") +
+      "\nreturn module.exports;})();"
+    );
+  })
+  .join("\n");
+const images = Array.from({ length: 6 }, (_, i) => data(i + ".webp"));
+const prelude =
+  "const images=" + JSON.stringify(images) + ",offlineRules={};\n" + rules;
+const html = read("index.html")
   .replace(/<link[^>]*style.css[^>]*>/, () => "<style>" + css + "</style>")
-  .replace(/<script[\s\S]*<\/script>/, () =>
-    ["icons.js", "core.js", "app.js"]
-      .map(
-        (f) =>
-          "<script>\n" +
-          (f === "app.js"
-            ? "const images=" +
-              JSON.stringify([0, 1, 2, 3, 4, 5].map((i) => data(i + ".webp"))) +
-              ";\n" +
-              js
-            : read(f)) +
-          "\n</script>",
-      )
-      .join(""),
-  );
+  .replace(/<script src="([^"]+)"><\/script>/g, (_, path) => {
+    const code = read(path)
+      .replace("${n}.webp", "${images[n]}")
+      .replace("${[0, 4, 3][slide]}.webp", "${images[[0, 4, 3][slide]]}");
+    return (
+      "<script>\n" +
+      (path === "core.js" ? prelude : "") +
+      "\n" +
+      code +
+      "\n</script>"
+    );
+  });
 fs.writeFileSync("FrameBook.html", html);

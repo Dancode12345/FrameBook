@@ -41,7 +41,7 @@ test("Roles and deposit", () => {
   let [d, run] = setup();
   assert.throws(() => run(0, "locked", 1, { to: 1 }));
   run(1, "cash", 0, {
-    date: "2026-12-01",
+    date: d.cash[0].date,
     price: 100000,
     name: "test",
     job: 1,
@@ -57,7 +57,7 @@ test("Rental and review", () => {
   assert.throws(() => run(3, "pass", 3, { price: 200000 }));
   for (let i = 0; i < 3; i++) run(3, "next", 3);
   run(0, "review", 3, { rating: 5, info: "OK" });
-  assert.equal(d.posts.length, 1);
+  assert.equal(d.reviews.length, 1);
 });
 test("Account registration, session and logout", async () => {
   process.env.DB_FILE = ":memory:";
@@ -80,12 +80,12 @@ test("Account registration, session and logout", async () => {
     }
     let data = {
       a: "signup",
-      role: 0,
+
       email: "test@example.test",
       pass: "TestFrame26",
       name: "Test",
     };
-    assert.equal((await call(data)).me.name, "Test");
+    assert.equal((await call(data)).me.role, "Photographer");
     assert.equal((await call({ a: "read" })).me.name, "Test");
     await call({ a: "logout" });
     assert(!(await call({ a: "read" })).me);
@@ -164,6 +164,45 @@ test("Budget is isolated by owner and month", () => {
   run(1, "budget", 0, p);
   assert.deepEqual(view(d, d.users[2]).budgets, {});
   assert.equal(view(d, d.users[1]).budgets[p.month], p.price);
-  assert.throws(() => run(0, "budget", 0, p));
+  run(0, "budget", 0, { ...p, price: 1 });
+  assert.equal(view(d, d.users[1]).budgets[p.month], p.price);
   assert.throws(() => run(1, "budget", 0, { ...p, month: "bad" }));
+});
+test("Legacy accounts keep bookings and reviews without admin access", () => {
+  const d = seed(),
+    { migrate } = require("./public/core");
+  delete d.reviews;
+  d.posts = [{ name: "Post" }, { name: "Review", pro: 1 }];
+  d.users.forEach((u, i) => (u.role = i % 5));
+  const before = structuredClone([d.jobs, d.cash, d.tasks, d.msgs]);
+  migrate(d);
+  migrate(d);
+  assert(d.users.every((u) => u.role === "Photographer"));
+  const data = view(d, d.users[4]);
+  assert(!("posts" in data));
+  assert.equal(data.reviews.length, 1);
+  assert.equal(data.jobs[0].note, undefined);
+  assert.deepEqual([d.jobs, d.cash, d.tasks, d.msgs], before);
+  for (const a of ["post", "remove", "locked", "verified"])
+    assert.throws(() => act(d, d.users[4], { a, to: 2, id: 0 }));
+});
+test("Photographers manage their own services, tasks and conversations", () => {
+  const [d, run] = setup();
+  run(0, "offer", 0, {
+    title: "Ảnh",
+    type: 1,
+    city: "Huế",
+    price: 500000,
+    info: "Chân dung",
+  });
+  const id = d.offers.at(-1).id;
+  assert.throws(() => run(4, "hide", id));
+  run(0, "hide", id);
+  assert(!view(d, d.users[4]).offers.some((o) => o.id === id));
+  run(0, "task", 0, { name: "Chỉnh ảnh", date: d.jobs[0].date });
+  run(0, "done", 0);
+  assert.equal(view(d, d.users[0]).tasks[0].done, true);
+  run(0, "msg", 0, { to: 1, info: "Hẹn gặp" });
+  assert.equal(view(d, d.users[1]).msgs.length, 1);
+  assert.equal(view(d, d.users[4]).msgs.length, 0);
 });

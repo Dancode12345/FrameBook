@@ -896,16 +896,15 @@ progress {
 .workspace aside .active {
   background: #e8dbc6;
 }
+.kpis {grid-template-columns: repeat(3,minmax(0,1fr));}
 @media (max-width: 1150px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .split {
     grid-template-columns: 100%;
   }
 }
 @media (max-width: 600px) {
   .kpis {
+    grid-template-columns: 1fr;
     gap: 8px;
   }
   .tile {
