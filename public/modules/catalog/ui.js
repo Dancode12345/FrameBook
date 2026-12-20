@@ -54,12 +54,6 @@ function home() {
   <main class="landing">
     ${title("Photographer nổi bật", go("Xem tất cả " + icon("arrow-up-right"), "find"))}
     ${cards(available().slice(0, 4))}
-    <div class="banner">
-      <div class="tag">PASS LỊCH</div>
-      <h2>Trùng lịch chụp?</h2>
-      <p>Tìm đồng nghiệp nhận thay và theo dõi bàn giao trong cùng một nơi.</p>
-      ${go("Khám phá Pass lịch " + icon("arrow-right"), "pass", "soft")}
-    </div>
   </main>`;
 }
 function available() {
@@ -72,7 +66,8 @@ function detail(id) {
     pic(o.type) +
       title(esc(o.title)) +
       "<b>" +
-      esc(person.name) +
+      (person.avatar ? '<img class="mini-face" alt="" src="'+esc(person.avatar)+'">' : "") +
+      esc(person.nickname || person.name) +
       " · " +
       esc(o.city) +
       "</b><p>" +

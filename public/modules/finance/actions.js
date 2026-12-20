@@ -14,6 +14,7 @@ module.exports = function handle({
   received,
 }) {
   switch (a) {
+    case "goal":
     case "budget": {
       check(
         pro &&
@@ -23,9 +24,9 @@ module.exports = function handle({
           price <= 1e11,
         "Hạn mức không hợp lệ",
       );
-      db.budgets ??= {};
-      db.budgets[id] ??= {};
-      db.budgets[id][p.month] = price;
+      const data = db[a==="goal"?"goals":"budgets"] ??= {};
+      data[id] ??= {};
+      data[id][p.month] = price;
       break;
     }
     case "void":

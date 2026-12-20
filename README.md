@@ -12,7 +12,7 @@ Mỗi nhánh chứa toàn bộ ứng dụng để chạy thử. Các nhánh bắ
 
 | Chức năng | Nhánh Git | Thư mục | Nội dung |
 |---|---|---|---|
-| Pass lịch | feat/pass | public/modules/pass | Đăng, ứng tuyển, duyệt và bàn giao |
+| Pass lịch | feat/pass | public/modules/pass | Gửi lời mời theo email, thông báo và bàn giao |
 | Lịch làm việc | feat/schedule | public/modules/schedule | Lịch tháng, giờ bận, đặt lịch, cọc, album, phiếu PDF |
 | Gói dịch vụ | feat/services | public/modules/services | Tạo và ẩn hoặc hiện gói |
 | Sổ thu chi | feat/finance | public/modules/finance | Giao dịch, hạn mức, bộ lọc và CSV |
@@ -54,13 +54,17 @@ Trên GitHub, mở Pull Request từ feat/pass vào develop. Khi bắt đầu l�
 
 Dừng máy chủ và sao lưu framebook.db trước khi cập nhật. Giữ tệp này cùng cấp với server.js hoặc dùng biến DB_FILE trỏ đến tệp cũ. Khi đọc dữ liệu cũ, hệ thống giữ ID, mật khẩu, lịch, tiền cọc, thu chi và đánh giá. Vai trò cũ được chuyển thành Photographer, bao gồm tài khoản quản trị cũ. Tài khoản đã khóa vẫn bị khóa. Bài đăng cũ được giữ trong dữ liệu gốc và không được trả về qua API. Không có màn hình hay báo cáo công nợ.
 
-Pass lịch áp dụng cho buổi chụp được đặt qua gói và đã xác nhận. Chủ lịch duyệt người nhận rồi người đặt xác nhận bàn giao. Lịch nhập tay, giờ bận và đơn thuê thiết bị không dùng luồng này.
+Chọn Lịch cá nhân → Khác → Pass lịch trên lịch chụp đã nhận hoặc nhập tay. Điền email đăng nhập, tên và số điện thoại của nhân viên. Email xác định người nhận. Khi nhân viên mở Thông báo, họ có thể xem hoá đơn, nhận hoặc từ chối. Người gửi có thể thu hồi trước khi bàn giao. Hộp thư cập nhật sau khoảng 6 giây khi cửa sổ đang hoạt động và không có biểu mẫu mở.
+
+Chỉ gửi sau khi nhận cọc. Khi nhân viên đồng ý, khoản cọc trở thành hoa hồng của người giao. Nếu chưa ghi đủ, hệ thống ghi phần thiếu vào ngày nhận lịch. Phần còn lại là giá dịch vụ trên hoá đơn nhân viên và được ghi thu một lần khi hoàn thành. Đây là ghi sổ nội bộ. Không có chuyển tiền qua ngân hàng. Chi phí mới do nhân viên quản lý. Chi phí đã phát sinh giữ nguyên chủ cũ.
+
+Lần khởi động đầu tiên xoá dữ liệu ứng tuyển, duyệt, giá pass và lịch sử bàn giao theo cơ chế cũ. Lịch, chủ hiện tại và giao dịch đã ghi được giữ nguyên. KPI là mục tiêu thu nhập tháng tính theo khoản thu trừ hoàn tiền.
 
 Máy chủ chỉ lắng nghe tại 127.0.0.1. Dữ liệu khởi tạo có tài khoản mẫu dùng chung. Chỉ dùng để chạy cục bộ. Không đưa tệp cơ sở dữ liệu vào Git.
 
 ## Tổng quan và hoá đơn
 
-- Job đã nhận gồm các lịch có dịch vụ đang phụ trách và đã xác nhận, kể cả lịch hoàn thành. Loại trừ lịch huỷ, thời gian bận và yêu cầu đang chờ. Job đã pass chỉ tăng khi bàn giao thành công. Dữ liệu cũ chỉ có người bàn giao gần nhất.
+- Job đã nhận gồm các lịch có dịch vụ đang phụ trách và đã xác nhận, kể cả lịch hoàn thành. Loại trừ lịch huỷ, thời gian bận và yêu cầu đang chờ. Job đã pass chỉ tăng khi bàn giao thành công.
 - Job tháng này tính theo ngày chụp. Tiền thu tháng này tính theo ngày giao dịch, gồm cả khoản thu riêng và trừ hoàn tiền trong tháng. Số job tích luỹ bằng số job đã nhận cộng số job đã pass. Tổng tiền tích luỹ chỉ gồm khoản thu gắn với job trừ hoàn tiền, bỏ qua chi phí phát sinh và giao dịch riêng. Biểu đồ gồm tháng hiện tại và 5 tháng trước, trong đó hoàn tiền là khoản chi.
 - Vào Tổng quan → Tài khoản nhận cọc, nhập tên và số tài khoản MB Bank của bạn một lần. Kiểm tra thông tin người nhận bằng ứng dụng ngân hàng trước khi gửi khách. Cấu hình được lưu theo người dùng trong SQLite.
 - Chọn Lịch cá nhân → Hoá đơn → Sao chép để dán ảnh vào tin nhắn. Dùng Tải ảnh nếu trình duyệt chặn bộ nhớ tạm. Mã QR tạo tại máy cho số cọc chưa nhận. Việc tạo mã không xác nhận đã chuyển tiền. Chỉ cập nhật Đã cọc sau khi kiểm tra giao dịch.

@@ -64,7 +64,7 @@ module.exports = function handle({
   switch (a) {
     case "settle": {
       check(
-        own && j.offer && j.status >= 1 && !j.pass,
+        own && j.offer && j.status >= 1,
         "Không thể cập nhật lịch này",
       );
       check(["unpaid", "deposit", "complete"].includes(p.state));
@@ -100,7 +100,7 @@ module.exports = function handle({
       check(
         pro &&
           (a === "manual" ||
-            (own && !j.pass && j.status === 1 && (j.manual || !j.offer))),
+            (own && j.status === 1 && (j.manual || !j.offer))),
       );
       check(
         validDate(date) &&
@@ -238,12 +238,9 @@ module.exports = function handle({
         adjust(0);
       }
       j.status = -1;
-      delete j.pass;
-      delete j.ready;
-      delete j.candidate;
       break;
     case "next":
-      check(own && j.offer && j.status >= 0 && j.status < 4 && !j.pass);
+      check(own && j.offer && j.status >= 0 && j.status < 4);
       if (!j.status) free(id, j);
       if (j.status === 3) {
         adjust(j.price, "Tiền công");

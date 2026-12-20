@@ -38,6 +38,7 @@ function notify(s) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3400);
 }
 async function api(p, after) {
+  mailEpoch++;
   try {
     let result;
     if (demo) {
@@ -61,9 +62,11 @@ async function api(p, after) {
       ).json();
     if (result.error) throw Error(result.error);
     let fresh = !db;
+    mailEpoch++;
     db = result;
     u = db.me;
     if (fresh && u) page = "desk";
+    if (p.a === "task") { shift=monthDistance(p.date); filter={date:p.date}; }
     if (p.a === "manual" || p.a === "move") {
       filter = { date: p.date };
       page = "jobs";
@@ -71,7 +74,7 @@ async function api(p, after) {
     }
     if (["settle", "cancel", "next"].includes(p.a) && page === "jobs")
       filter.group = scheduleTab(job(+p.id));
-    if (p.a === "budget") month = p.month;
+    if (p.a === "budget" || p.a === "goal") month = p.month;
     if (p.a === "cash") {
       month = p.date.slice(0, 7);
       financeFilter = {};
@@ -186,7 +189,8 @@ const links = () =>
     ["jobs", "calendar-days", "Lịch cá nhân"],
     ["pass", "repeat-2", "Pass lịch"],
     ["offers", "camera", "Gói dịch vụ"],
-    ["crm", "users", "Khách hàng"],
+    ["crm", "history", "Lịch sử"],
+    ["mail","bell","Thông báo" + (db.mail.some(m=>!m.read) ? " ("+db.mail.filter(m=>!m.read).length+")" : "")],
     ["chat", "messages-square", "Tin nhắn"],
     ["cash", "wallet", "Chi tiêu"],
   ]
@@ -231,6 +235,7 @@ function content() {
     jobs: planner,
     cash: ledger,
     pass: passPage,
+    mail: mailbox,
     offers: servicesPage,
     tasks: tasksPage,
     crm: customersPage,

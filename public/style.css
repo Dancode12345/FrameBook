@@ -1099,3 +1099,37 @@ dialog:has(#receipt) {width:min(620px,96vw);}
 @media(max-width:600px){
   .overview-stats {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Hồ sơ, hộp thư và lịch làm việc */
+.profile-intro,.shoot-bottom,.letter,.profile-row {display:flex;align-items:center;gap:16px}
+.profile-intro {min-width:0;overflow-wrap:anywhere}
+.profile-intro h2,.profile-intro p {margin:0 0 5px;white-space:pre-line}
+.profile-intro button.plain {padding:0;color:#28634d;font-size:13px}
+.portrait {flex:none;width:68px;height:68px;border-radius:50%;background:#e7e1d3;color:#23483b;padding:0;overflow:hidden}
+.portrait img {width:100%;height:100%;object-fit:cover}
+.profile-row,.shoot-bottom,.letter {justify-content:space-between;flex-wrap:wrap}
+.profile-row {margin-bottom:24px}
+.shoot-bottom {margin-top:14px;align-items:flex-end;gap:10px}
+.shoot-bottom small {margin-left:auto;font-size:13px;font-weight:600;color:var(--tone)}
+.shoot.delegated {--tone:#9c6506;background:#fff8dc;border-left-color:#e6ad2d}
+.shoot.complete {background:#effaf3}
+.shoot mark {color:var(--tone);background:var(--wash);padding:5px 10px;border-radius:6px;font-size:13px}
+.shoot.delegated mark {background:#ffedac}
+.letter {width:100%;text-align:left;padding:18px 20px;background:white;color:#263f36;border:1px solid #e9e5dd;margin:8px 0;overflow-wrap:anywhere}
+.letter small {display:block;margin-top:4px;font-weight:400}
+.letter.fresh {border-left:4px solid #236349;background:#f0f8f3}
+.letter.fresh b:before {content:"● ";color:#236349}
+.history-line {display:grid;align-items:center;grid-template-columns:110px 1fr 1fr 120px;gap:10px;overflow-wrap:anywhere}
+.task-month {margin-bottom:24px}
+.calendar .day-cell.occupied {background:#c6edd8;color:#114d32}
+.calendar .day-cell.waiting {background:#ffe491;color:#624204}
+.calendar .day-cell.blank {background:transparent;color:#24372e}
+.detail-plus {min-width:40px}
+@media(max-width:650px) {
+ .history-line {grid-template-columns:1fr 1fr}
+ .task-month .calendar {grid-template-columns:repeat(7,minmax(0,1fr))}
+ .task-month .day-cell {min-height:40px}
+ .profile-intro h2 {font-size:22px}
+ .portrait {width:54px;height:54px}
+}
+#mail-bill canvas{width:100%;height:auto}.mini-face{width:42px;height:42px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:10px}

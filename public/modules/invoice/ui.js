@@ -70,7 +70,7 @@ function invoiceCanvas(j, bank) {
     ["Nội dung", content],
     ["Thời gian", fmt(j.date) + "  ·  " + j.start + " – " + j.end],
     ["Địa điểm", j.city || "Chưa xác định"],
-    ["Giá dịch vụ", money(j.price)],
+    ["Giá dịch vụ", money(j.handoff?.fee ?? j.price)],
   ];
   const ink = "#173b32",
     muted = "#5b6b65";

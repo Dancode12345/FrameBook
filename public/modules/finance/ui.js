@@ -7,15 +7,15 @@ const monthRows = () =>
     .sort((a, b) => b.date.localeCompare(a.date));
 function budgetForm() {
   modal(
-    title("Hạn mức chi") +
+    title("KPI thu nhập") +
       form(
-        "budget",
+        "goal",
         field("Tháng", "month", "month", month) +
           field(
-            "Giới hạn chi tiêu (0 để tắt)",
+            "Mục tiêu thu nhập (0 để tắt)",
             "price",
             "number",
-            db.budgets[month] || 0,
+            db.goals[month] || 0,
             "min=0",
           ),
       ),
@@ -115,7 +115,7 @@ function filteredCash() {
   );
 }
 function ledger() {
-  let rows = filteredCash();
+
   return (
     title("Chi tiêu", btn("+ Ghi giao dịch", "cashForm()", "dark")) +
     picker() +
@@ -124,38 +124,6 @@ function ledger() {
     chart() +
     spending() +
     "</div>" +
-    title("Giao dịch", btn("Xuất CSV", "csv()")) +
-    `<form class="look" onsubmit="event.preventDefault();financeFilter=Object.fromEntries(new FormData(this));render()"><input name="q" value="${esc(financeFilter.q)}" placeholder="Nội dung, #mã lịch">${
-      sel(
-        "",
-        "kind",
-        [
-          ["", "Thu và chi"],
-          [1, "Thu"],
-          [-1, "Chi"],
-        ],
-        financeFilter.kind,
-        true,
-      ) +
-      sel(
-        "",
-        "cat",
-        [
-          ["", "Mọi danh mục"],
-          ...[...categories, "Hoàn tiền"].map((x) => [x, x]),
-        ],
-        financeFilter.cat,
-        true,
-      )
-    }<button>Lọc</button>${btn("Đặt lại", "financeFilter={};render()")}</form><p>${rows.length} giao dịch · Chênh lệch sau lọc ${money(sum(rows))}</p>` +
-    panel(
-      rows
-        .map(
-          (c) =>
-            `<div class="line"><span>${esc(c.name)}<small>${fmt(c.date)} · ${esc(c.category || "Khác")} ${c.job ? " · #" + c.job : ""}</small></span><strong class="${c.price < 0 ? "loss" : "gain"}">${money(c.price)}</strong><div class="actions">${c.automatic || (c.price > 0 && (job(c.job)?.settled || job(c.job)?.status === -1 || (job(c.job)?.owner !== u.id && c.job))) ? "" : btn("Sửa", `cashForm(0,${c.uid})`) + btn("Hủy", `if(confirm('Hủy giao dịch này?'))api({a:'void',uid:${c.uid}})`)}</div></div>`,
-        )
-        .join("") || "Chưa có giao dịch phù hợp.",
-    ) +
     jobLedger()
   );
 }
@@ -209,15 +177,18 @@ function jobTotals(id) {
   return { income, expenses, refunds, net: sum(rows) };
 }
 function netLabel(value) {
-  return `<strong class="${value < 0 ? "loss" : "gain"}">(${value > 0 ? "+" : ""}${money(value)})</strong>`;
+  return `<strong class="${value < 0 ? "loss" : "gain"}">${value >= 0 ? "+ " : ""}${value.toLocaleString("vi-VN")} VNĐ</strong>`;
 }
 function jobLedger() {
-  const items = ownJobs()
+  const items = ownJobs().concat(db.passed).sort((a,b)=>a.date.localeCompare(b.date)||a.id-b.id)
     .filter((j) => j.status !== 0)
     .reverse();
   return (
-    title("Thu chi từng job") +
-    "<p>Tất cả các tháng · Thực nhận = Thu − Hoàn tiền − Chi phí</p>" +
+    title("Lịch sử giao dịch") +
+    monthRows().filter(c=>!c.job).map(c=>panel(`<div class="row">
+      <div><small>${fmt(c.date)} · ${c.price>0?"Thu":"Chi"}</small>
+      <h3>${esc(c.name)}</h3></div>${netLabel(c.price)}
+      ${btn("Sửa","cashForm(0,"+c.uid+")")}</div>`)).join("") +
     (items
       .map((j) => {
         const { income, expenses, refunds, net } = jobTotals(j.id);
@@ -225,13 +196,13 @@ function jobLedger() {
  <small>#${j.id} · ${fmt(j.date)} · ${customer(j)} ${j.status < 0 ? "· Đã huỷ" : ""}</small>
  <div class="actions"><b>${esc(j.title)}</b>${netLabel(net)}</div>
  <small>Thu ${money(sum(income))} · Chi ${money(Math.abs(sum(expenses)))}${refunds.length ? " · Hoàn " + money(-sum(refunds)) : ""}</small></div>
- ${btn("Xem xét", `reviewJob(${j.id})`)}</div>`;
+ ${btn(icon("plus"), `reviewJob(${j.id})`,"soft detail-plus")}</div>`;
       })
-      .join("") || empty)
+      .join("") || (monthRows().some(c=>!c.job)?"":empty))
   );
 }
 function reviewJob(id) {
-  const j = job(id),
+  const j = job(id) || db.passed.find(x=>x.id===id),
     { income, expenses, refunds, net } = jobTotals(id);
   const section = (
     label,
@@ -244,6 +215,7 @@ function reviewJob(id) {
  ${section("Chi", expenses)}
  <form>${field("Nội dung chi phí", "name", "text", "", "maxlength=600")}${amount()}<button>Thêm khoản chi</button></form>`);
   const f = pop.querySelector("form");
+  if(j.archived){ f.remove(); return; }
   f.onsubmit = async (e) => {
     e.preventDefault();
     const submit = f.querySelector("button");

@@ -1,36 +1,9 @@
 function customersPage() {
-  const list = mine();
-  return (
-    title("Khách hàng") +
-    list
-      .filter((j) => j.manual)
-      .map((j) =>
-        panel(
-          customer(j) +
-            (j.phone ? " · " + esc(j.phone) : "") +
-            " · " +
-            fmt(j.date) +
-            " · " +
-            esc(j.title),
-        ),
-      )
-      .join("") +
-    ([
-      ...new Set(
-        list
-          .filter((j) => j.owner === u.id && j.offer && !j.manual)
-          .map((j) => j.client),
-      ),
-    ]
-      .map((id) =>
-        panel(
-          title(nameOf(id), btn("Nhắn tin", `chat(${id})`)) +
-            list
-              .filter((j) => j.client === id)
-              .map((j) => fmt(j.date) + " · " + esc(j.title))
-              .join("<br>"),
-        ),
-      )
-      .join("") || empty)
-  );
+  const list=ownJobs().concat(db.passed).sort((a,b)=>
+    b.date.localeCompare(a.date)||a.title.localeCompare(b.title,"vi")||
+    customer(a).localeCompare(customer(b),"vi"));
+  return title("Lịch sử")+(list.map(j=>panel(
+    `<div class="history-line"><small>${fmt(j.date)}</small><b>${esc(j.title)}</b>
+    <span>${customer(j)}</span><small>${j.archived?"Đã pass":states[j.status]||"Đã huỷ"}</small></div>`
+  )).join("")||empty);
 }

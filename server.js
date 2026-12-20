@@ -20,7 +20,17 @@ function account(email, id, pass) {
     .run(email, id, salt, scryptSync(pass, salt, 64));
 }
 let row = sql.prepare("SELECT data FROM state").get();
-let db = row ? migrate(JSON.parse(row.data)) : seed();
+const stored = row && JSON.parse(row.data);
+// Giữ một bản khôi phục ngay trước khi bỏ dữ liệu pass cũ.
+if (stored?.jobs.some(j => ["pass","candidate","ready","previous","fee","passedBy"].some(k=>k in j))) {
+  const file = process.env.DB_FILE || "framebook.db";
+  if (file !== ":memory:") {
+    const backup = file + ".before-pass-" + Date.now() + ".db";
+    sql.prepare("VACUUM INTO ?").run(backup);
+    console.log("Đã sao lưu:", backup);
+  }
+}
+let db = stored ? migrate(stored) : seed();
 if (!row) {
   sql.exec("BEGIN");
   db.users.forEach((u) =>
@@ -29,6 +39,9 @@ if (!row) {
   save(db);
   sql.exec("COMMIT");
 }
+for (const {uid,email} of sql.prepare("SELECT uid,email FROM accounts").all())
+  if (db.users[uid]) db.users[uid].login=email;
+save(db);
 const server = require("node:http").createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
@@ -62,13 +75,17 @@ const server = require("node:http").createServer(async (req, res) => {
     req.setEncoding("utf8");
     for await (let chunk of req) {
       body += chunk;
-      check(body.length < 16000);
+      check(body.length < 250000);
     }
     let p = JSON.parse(body),
       key = req.headers.cookie?.match(/(?:^|; )fb=(\w+)/)?.[1],
       session = sessions.get(key),
       u = session?.exp > Date.now() ? db.users[session.id] : null;
     if (u?.locked) u = null;
+    if (p.a === "mailVersion") {
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({owner:u?.id, version:db.mail.find(m=>m.owner===u?.id)?.id||0}));
+    }
     if (p.a === "logout") {
       sessions.delete(key);
       u = null;
@@ -86,7 +103,7 @@ const server = require("node:http").createServer(async (req, res) => {
           "Email đã dùng hoặc dữ liệu không hợp lệ. Mật khẩu từ 8 ký tự.",
         );
         u = {
-          id: db.users.length,
+          id: db.users.length, login:email,
           name: p.name.trim().slice(0, 60),
           role: "Photographer",
         };

@@ -7,26 +7,28 @@ function setup() {
 }
 test("Hidden private data", () => {
   let [d] = setup();
-  assert.equal(view(d, d.users[1]).jobs[1].note, "");
+  assert.equal(view(d, d.users[1]).jobs[1].note, undefined);
   assert.equal(view(d, d.users[4]).cash.length, 0);
   assert(!view(d, null).jobs[0].client);
 });
-test("Pass with client approval", () => {
-  let [d, run] = setup();
-  run(1, "take", 2);
-  assert.throws(() => run(0, "transfer", 2));
-  run(2, "approve", 2);
-  assert.throws(() => run(1, "transfer", 2));
-  run(0, "transfer", 2);
-  assert.equal(d.jobs[1].owner, 1);
-  assert.throws(() => run(0, "transfer", 2));
+const invite = {account:"demo1@frame.test",employee:"Duy Đan",phone:"0901234567"};
+test("Direct invitations stay private and require the correct account", () => {
+  const [d,run]=setup();
+  run(2,"pass",2,invite);
+  const key=d.jobs[1].invite.key;
+  assert.equal(view(d,d.users[3]).mail.length,0);
+  assert.equal(view(d,d.users[1]).mail[0].invitation.key,key);
+  assert.throws(()=>run(3,"accept",2,{key}));
+  assert.throws(()=>run(2,"pass",2,invite));
+  run(1,"accept",2,{key});
+  assert.equal(d.jobs[1].owner,1);
+  assert.throws(()=>run(1,"accept",2,{key}));
 });
 test("Late scheduling conflict", () => {
-  let [d, run] = setup();
-  run(1, "take", 2);
-  run(2, "approve", 2);
-  run(1, "block", 0, d.jobs[1]);
-  assert.throws(() => run(0, "transfer", 2), /Khung giờ/);
+  const [d,run]=setup();
+  run(2,"pass",2,invite);
+  run(1,"block",0,d.jobs[1]);
+  assert.throws(()=>run(1,"accept",2,{key:d.jobs[1].invite.key}), /Khung giờ/);
 });
 test("Double booking", () => {
   let [d, run] = setup(),
@@ -93,6 +95,32 @@ test("Account registration, session and logout", async () => {
     assert(
       (await call({ ...data, role: 4, email: "admin@example.test" })).error,
     );
+    const senderCookie=cookie;
+    const input=sessionData(seed());
+    const created=await call({a:"manual",...input});
+    const id=created.jobs.find(j=>j.manual).id;
+    const sent=await call({a:"pass",id,...invite,account:"worker@example.test"});
+    assert(sent.error);
+    cookie="";
+    await call({...data,email:"worker@example.test",name:"Worker"});
+    const employeeCookie=cookie;
+    cookie=senderCookie;
+    await call({a:"pass",id,...invite,account:"worker@example.test"});
+    cookie=employeeCookie;
+    const {version}=await call({a:"mailVersion"});
+    const mail=(await call({a:"readMail",id:version})).mail[0];
+    assert.equal(mail.read,true);
+    assert.equal(mail.city,input.city);
+    assert.equal(mail.invitation.fee,1700000);
+    const accepted=await call({a:"accept",id,key:version});
+    assert(accepted.jobs.some(j=>j.id===id && j.handoff));
+    const done=await call({a:"settle",id,state:"complete"});
+    assert.equal(done.cash[0].price,1700000);
+    cookie=senderCookie;
+    const state=await call({a:"read"});
+    assert.equal(state.passed[0].status,4);
+    assert.equal(state.cash[0].price,300000);
+    assert.equal(state.mail[0].text,"Hoàn thành");
   } finally {
     server.close();
   }
@@ -397,19 +425,45 @@ test("Payout settings are private to the authenticated photographer", () => {
     assert(!JSON.stringify(view(d, actor)).includes("00123456789"));
   assert.throws(() => run(1, "payout", 0, { account: "123x", holder: "TEST" }));
 });
-test("Only a completed transfer counts as passed, even after another transfer", () => {
-  const [d, run] = setup();
-  run(1, "take", 2);
-  run(2, "approve", 2);
-  assert.equal(view(d, d.users[2]).passedCount, 0);
-  run(0, "transfer", 2);
-  assert.equal(view(d, d.users[2]).passedCount, 1);
-  assert.equal(view(d, d.users[1]).passedCount, 0);
-  run(1, "pass", 2, { price: 1200000 });
-  run(3, "take", 2);
-  run(1, "approve", 2);
-  run(0, "transfer", 2);
-  for (const id of [1, 2]) assert.equal(view(d, d.users[id]).passedCount, 1);
+test("Decline, revoke and old invitation replay", () => {
+  const [d,run]=setup();
+  run(2,"pass",2,invite);
+  const first=d.jobs[1].invite.key;
+  run(1,"decline",2,{key:first});
+  run(2,"pass",2,invite);
+  assert.throws(()=>run(1,"accept",2,{key:first}));
+  run(2,"withdraw",2,{key:d.jobs[1].invite.key});
+  assert.equal(view(d,d.users[2]).passedCount,0);
+});
+for (const depositReceived of [true,false]) test("Commission once, wages once, paid="+depositReceived,()=>{
+  const [d,run]=setup();
+  run(1,"manual",0,{...sessionData(d),depositReceived});
+  run(1,"pass",3,{...invite,account:"demo3@frame.test"});
+  const j=d.jobs[2], key=j.invite.key;
+  assert.throws(()=>run(1,"settle",3,{state:"complete"}));
+  run(3,"accept",3,{key});
+  const balance=id=>view(d,d.users[id]).cash.filter(c=>c.job===3).reduce((n,c)=>n+c.price,0);
+  assert.equal(view(d,d.users[1]).passedCount,1);
+  assert(!view(d,d.users[1]).jobs.some(x=>x.id===3));
+  assert.equal(balance(1),300000);
+  assert.equal(balance(3),0);
+  assert.equal(j.handoff.fee,1700000);
+  assert.throws(()=>run(3,"cancel",3));
+  assert.throws(()=>run(1,"settle",3,{state:"complete"}));
+  run(3,"settle",3,{state:"complete"});
+  assert.equal(balance(3),1700000);
+  assert.equal(balance(1),300000);
+  assert.equal(view(d,d.users[1]).mail[0].text,"Hoàn thành");
+  assert.throws(()=>run(3,"settle",3,{state:"complete"}));
+});
+test("Pass migration preserves jobs, money and new requests",()=>{
+  const [d,run]=setup(), {migrate}=require("./public/core");
+  Object.assign(d.jobs[0],{pass:42,ready:true,candidate:5});
+  run(2,"pass",2,invite);
+  migrate(d);migrate(d);
+  assert.equal(d.jobs[0].pass,undefined);
+  assert.equal(d.jobs[1].invite.to,1);
+  assert.equal(d.cash.length,2);
 });
 test("Invoice requests only outstanding deposits and uses a valid transfer checksum", () => {
   const { depositLeft, transferPayload } = require("node:vm").runInNewContext(
@@ -458,4 +512,14 @@ test("Overview uses shoot dates, payment dates and job-only lifetime receipts", 
   assert.equal(result.monthlyIncome, 1000000);
   assert.equal(result.lifetimeJobs, 5);
   assert.equal(result.lifetimeIncome, 1500000);
+});
+test("KPI and profiles stay separate from budgets and login details",()=>{
+  const [d,run]=setup();
+  run(1,"goal",0,{month:"2026-12",price:5000000});
+  run(1,"profile",0,{nickname:"Đan",bio:"Kỷ yếu"});
+  assert.equal(view(d,d.users[1]).goals["2026-12"],5000000);
+  assert.deepEqual(view(d,d.users[2]).goals,{});
+  assert.equal(view(d,null).users[1].nickname,"Đan");
+  assert.equal(view(d,null).users[1].login,undefined);
+  assert.throws(()=>run(1,"profile",0,{avatar:"javascript:void(0)"}));
 });

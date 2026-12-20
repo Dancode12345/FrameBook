@@ -37,14 +37,16 @@ const paymentLabels = {
 };
 function paymentState(j) {
   if (j.status < 0) return "cancelled";
+  if (j.invite || (j.handoff && j.status!==4)) return "delegated";
   if (!j.offer || !j.status) return "pending";
   return j.status === 4 ? "complete" : j.paid > 0 ? "deposit" : "unpaid";
 }
 function moreJobActions(id) {
   const j = job(id);
   if (!j || j.owner !== u.id || j.status < 0) return;
+  if (j.invite) return modal(title("Đang chờ phản hồi")+passButton(j));
   const edit =
-    j.status === 1 && j.manual ? btn("Sửa lịch", `manual(${id})`) : "";
+    j.status === 1 && j.manual && !j.handoff ? btn("Sửa lịch", `manual(${id})`) : "";
   const album =
     j.status === 4
       ? btn(
@@ -55,7 +57,7 @@ function moreJobActions(id) {
   const contact = j.manual ? "" : btn("Nhắn tin", `chat(${j.client})`);
   modal(
     title("Khác") +
-      `<div class="stack">${edit + passButton(j) + contact + album + btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button")}</div>`,
+      `<div class="stack">${edit + passButton(j) + contact + album + (j.handoff ? btn("Chi tiết thu chi", "reviewJob("+id+")") : btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button"))}</div>`,
   );
 }
 function personalCard(j) {
@@ -69,23 +71,23 @@ function personalCard(j) {
   const contact = [customer(j), esc(j.phone)].filter(Boolean).join(" ");
   const heading = [esc(j.title.toLocaleUpperCase("vi-VN")), contact].filter(Boolean).join(" - ");
   return `<article class="shoot ${state}">
- <div class="row"><small>${fmt(j.date)} ${formatTime(j.start)}-${formatTime(j.end)}${location}</small></div>
  <h3 class="job-heading">${heading}</h3>
- ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
- <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
- <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span></div>
- ${
-   j.status >= 0
-     ? `<div class="actions status-tools">
- ${!j.status ? action("Xác nhận lịch", "next", id, "dark") : btn("Cập nhật trạng thái", `paymentDialog(${id})`, "dark")}
- ${btn("Hoá đơn", `invoice(${id})`, "soft")}
- ${btn("Khác", `moreJobActions(${id})`, "soft")}</div>`
-     : btn("Hoá đơn", `invoice(${id})`, "soft")
- }
+ <small>${fmt(j.date)} ${formatTime(j.start)}-${formatTime(j.end)}${location}</small>
+ <p>${esc(j.note || "Không")}</p>
+ ${j.invite ? "<mark>Đang chờ phản hồi · "+esc(j.invite.name)+"</mark>" : j.handoff ? "<mark>"+(j.status===4?"Hoàn thành":"Đã cọc · Lịch nhận pass")+"</mark>":""}
+ <div class="shoot-bottom"><div class="actions status-tools">
+ ${j.status<0 || j.invite || (j.handoff && j.status===4) ? "" : !j.status ? action("Xác nhận lịch","next",id,"dark") : btn("Cập nhật trạng thái", "paymentDialog("+id+")","dark")}
+ ${btn("Hoá đơn","invoice("+id+")")}
+ ${j.status>=0 ? btn("Khác","moreJobActions("+id+")"):""}
+ </div><small>${money(j.handoff?.fee ?? j.price)}</small></div>
  ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noreferrer">Mở album ↗</a>` : ""}
  </article>`;
 }
 function paymentDialog(id) {
+  const passed=job(id)?.handoff;
+  if (passed) return modal(title("Đã cọc · Lịch nhận pass")+
+    "<p>Hoàn thành để ghi thu "+money(passed.fee)+" tiền công.</p>"+
+    btn("Hoàn thành", "api({a:'settle',id:"+id+",state:'complete'})","dark"));
   const j = job(id),
     paid = j.paid,
     due = j.depositDue || (paid < j.price ? paid : 0);
@@ -177,30 +179,12 @@ function jobs(list) {
           open = own || client,
           r = j.status,
           buttons = "";
-        if (own && j.offer && !j.pass) return personalCard(j);
-        if (j.pass) {
-          buttons = passActions(j, own, client);
-        } else if (own && r >= 0 && r < 4 && j.offer) {
-          buttons += action(
-            ["Xác nhận", "Bắt đầu", "Chờ bàn giao", "Hoàn thành"][r],
-            "next",
-            id,
-            "dark",
-          );
-          buttons += passButton(j);
-          if (r >= 1)
-            buttons +=
-              btn("Ghi thu chi", `cashForm(${id})`) +
-              btn(
-                "Gửi album",
-                `dialogForm('Gửi album','album',${id},field('Link chia sẻ HTTPS','info','url'))`,
-              );
-        }
+        if (own && j.offer) return personalCard(j);
         if (own && r === 1 && (j.manual || !j.offer))
           buttons += btn("Sửa lịch", "manual(" + id + ")");
         if (own && r === 4 && j.offer)
           buttons += btn("Ghi thu chi", "cashForm(" + id + ")");
-        if (open && r >= 0 && r < 2 && (!j.paid || own))
+        if (open && r >= 0 && r < 2 && (!j.paid || own) && !j.transferred)
           buttons += btn(
             "Hủy lịch",
             own && j.offer
@@ -216,7 +200,7 @@ function jobs(list) {
             `dialogForm('Đánh giá','review',${id},sel('Sao','rating',[5,4,3,2,1].map(x=>[x,x]))+info('Nhận xét'))`,
           );
         return panel(
-          `<div class="row"><b>#${id} · ${esc(j.title)}</b><mark>${j.pass ? (j.ready ? "Chờ khách đồng ý" : "Đang pass") : states[r] || "Đã hủy"}</mark></div><p>${fmt(j.date)} &nbsp; ${j.start} – ${j.end}${j.city ? " · " + esc(j.city) : ""} · ${nameOf(j.owner)}</p>${open ? "<p>" + [customer(j), esc(j.phone), esc(j.note)].filter(Boolean).join(" · ") + "</p>" : ""}<strong>${j.pass ? "Giá nhận " + money(j.pass) : j.offer ? money(j.price) + " · Đã thu " + money(j.paid) : ""}</strong>${open ? depositLine(j) : ""}${j.fee ? " • Thù lao bàn giao " + money(j.fee) : ""}${j.link ? '<p><a rel="noreferrer" target="_blank" href="' + esc(j.link) + '">Mở album ↗</a></p>' : ""}<div class="actions">${buttons}</div>`,
+          `<div class="row"><b>#${id} · ${esc(j.title)}</b><mark>${states[r] || "Đã hủy"}</mark></div><p>${fmt(j.date)} &nbsp; ${j.start} – ${j.end}${j.city ? " · " + esc(j.city) : ""} · ${nameOf(j.owner)}</p>${open ? "<p>" + [customer(j), esc(j.phone), esc(j.note)].filter(Boolean).join(" · ") + "</p>" : ""}<strong>${j.offer ? money(j.price) + " · Đã thu " + money(j.paid) : ""}</strong>${open ? depositLine(j) : ""}${j.link ? '<p><a rel="noreferrer" target="_blank" href="' + esc(j.link) + '">Mở album ↗</a></p>' : ""}<div class="actions">${buttons}</div>`,
         );
       })
       .join("") || empty
@@ -256,7 +240,10 @@ function cal(list) {
         ]
           .filter(Boolean)
           .join(", ");
-        return `<button type="button" class="${cls}" aria-label="${label}" aria-pressed="${filter.date === d}" onclick="filter.date=filter.date==='${d}'?'':'${d}';render()">${i + 1}</button>`;
+        const tone = page==="tasks" ? (count ? "occupied":"blank") :
+          entries.some(j=>j.invite || (j.handoff && j.status!==4)) ? "waiting" :
+          count && entries.every(j=>j.status===4) ? "occupied":"";
+        return `<button type="button" class="${cls} ${tone}" aria-label="${label}" aria-pressed="${filter.date === d}" onclick="filter.date=filter.date==='${d}'?'':'${d}';render()">${i + 1}</button>`;
       },
     ).join("")}</div>`,
   );

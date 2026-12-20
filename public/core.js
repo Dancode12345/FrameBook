@@ -17,7 +17,7 @@ function seed() {
     "An Nhiên",
     "Quang Vũ",
     "Trần Hải",
-  ].map((name, id) => ({ id, name, role: "Photographer", verified: true }));
+  ].map((name, id) => ({ id, name, role: "Photographer", verified: true, login: "demo"+id+"@frame.test" }));
   let offers = [1, 4, 2, 3, 0, 5, 5].map((type, i) => ({
     id: i + 1,
     type,
@@ -73,7 +73,7 @@ function seed() {
         end: "11:00",
         price: 3200000,
         status: 1,
-        pass: 2800000,
+
         note: "Chụp tại trường",
       },
     ],
@@ -96,6 +96,7 @@ function seed() {
     ],
     reviews: [],
     msgs: [],
+    mail: [],
     tasks: [],
     log: [],
   };
@@ -136,18 +137,20 @@ function view(db, u) {
     pro = !!u;
   return {
     me: u,
-    passedCount: u
-      ? db.jobs.filter(
-          (j) => j.offer && (j.previous === id || j.passedBy?.includes(id)),
-        ).length
-      : 0,
-    users: db.users.map(({ id, name, role, verified, locked, bio }) => ({
+    mail: (db.mail || []).filter(m => m.owner === id),
+    passed: db.jobs.filter(j => j.handoff?.from === id && u).map(j => ({
+      id:j.id, title:j.title, date:j.date, start:j.start, end:j.end, city:j.city,
+      customer:j.manual ? j.customer : db.users[j.client]?.name, manual:true,
+      status:j.status, handoff:j.handoff, archived:true
+    })),
+    passedCount: u ? db.jobs.filter(j => j.handoff?.from === id).length : 0,
+    users: db.users.map(({ id, name, role, verified, locked, bio, nickname, avatar }) => ({
       id,
       name,
       role,
       verified,
       locked,
-      bio,
+      bio, nickname, avatar,
     })),
     offers: db.offers.filter(
       (o) => o.owner === id || (!o.hidden && !db.users[o.owner].locked),
@@ -157,11 +160,12 @@ function view(db, u) {
         ? [
             {
               ...j,
-              paid: received(db, j.id),
+              transferred: !!j.handoff || !!j.invite,
+              invite: j.owner === id ? j.invite : undefined,
+              handoff: j.owner === id ? j.handoff : undefined,
+              paid: received(db,j.id),
             },
           ]
-        : j.pass && pro
-          ? [{ ...j, note: "", client: null, link: null }]
           : j.status > 0 && j.status < 4
             ? [
                 {
@@ -177,6 +181,7 @@ function view(db, u) {
     cash: db.cash
       .map((c, i) => ({ ...c, uid: db.cash.length - i }))
       .filter((c) => c.owner === id && !c.void),
+    goals: db.goals?.[id] || {},
     budgets: db.budgets?.[id] || {},
     tasks: db.tasks.filter((t) => t.owner === id),
     msgs: db.msgs.filter((m) => [m.owner, m.to].includes(id)),
@@ -185,6 +190,11 @@ function view(db, u) {
 }
 
 function migrate(db) {
+  db.mail ??= [];
+  for (const j of db.jobs) {
+    for (const key of ["pass","candidate","ready","previous","fee","passedBy"]) delete j[key];
+  }
+  db.log = (db.log || []).filter(l => !["take","approve","reject","transfer"].includes(l.a) && !(l.a === "pass" && !l.direct));
   for (const user of db.users) user.role = "Photographer";
   db.reviews ??= (db.posts || []).filter((post) => Number.isInteger(post.pro));
   return db;
@@ -193,7 +203,7 @@ const handlers = new Map();
 if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   const load =
     typeof module !== "undefined" ? require : (path) => offlineRules[path];
-  ["bio", "payout"].forEach((key) =>
+  ["profile","bio", "payout"].forEach((key) =>
     handlers.set(key, load("./modules/auth/actions")),
   );
   ["offer", "hide"].forEach((key) =>
@@ -210,10 +220,10 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
     "album",
     "review",
   ].forEach((key) => handlers.set(key, load("./modules/schedule/actions")));
-  ["pass", "take", "approve", "reject", "transfer"].forEach((key) =>
+  ["pass","accept","decline","withdraw","readMail"].forEach((key) =>
     handlers.set(key, load("./modules/pass/actions")),
   );
-  ["budget", "void", "cash"].forEach((key) =>
+  ["goal","budget", "void", "cash"].forEach((key) =>
     handlers.set(key, load("./modules/finance/actions")),
   );
   ["msg"].forEach((key) =>
@@ -257,7 +267,25 @@ function act(db, u, p) {
   }
   const handle = handlers.get(a);
   check(handle && pro, "Thao tác không hợp lệ");
+  const financial = a === "cash" || a === "void";
+  const oldEntry = financial && p.uid && db.cash[db.cash.length-Number(p.uid)];
+  if (financial) {
+    check(!db.jobs.some(x => x.invite && (x.id === +p.job || x.id === oldEntry?.job)), "Hãy xử lý lời mời trước.");
+  }
+  if (["settle","next","move","cancel"].includes(a)) {
+    check(!j?.invite, "Hãy thu hồi lời mời trước.");
+    if (j?.handoff) check(own && a === "settle" && p.state === "complete" && j.status === 1,
+      "Lịch đã chuyển chỉ có thể hoàn thành một lần.");
+  }
+  function send(owner, job, text, invitation) {
+    db.mail.unshift({id:db.mail.length+1,owner,text,at:Date.now(),read:false,
+      job:job.id,title:job.title,date:job.date,start:job.start,end:job.end,
+      city:job.city,customer:job.manual ? job.customer : db.users[job.client]?.name,
+      invitation});
+  }
+  const before = j && [j.status,received(db,j.id)].join("/");
   handle({
+    send,
     db,
     u,
     p,
@@ -283,7 +311,19 @@ function act(db, u, p) {
     depositFor,
     types,
   });
-  db.log.unshift({ date: day(), owner: id, a, ref: p.id || p.to || "" });
+  if (["manual","book"].includes(a)) {
+    const created=db.jobs.at(-1);
+    send(created.owner,created,a==="manual"?"Đã tạo lịch":"Yêu cầu đặt lịch mới");
+    if (created.client !== created.owner) send(created.client,created,"Đã gửi yêu cầu đặt lịch");
+  }
+  if (j && (["cancel","settle","next","move"].includes(a)) &&
+      (a==="move" || before !== [j.status,received(db,j.id)].join("/"))) {
+    const label=a==="move"?"Đã sửa lịch":j.status<0?"Đã huỷ":j.status===4?"Hoàn thành":
+      j.status===2?"Đang thực hiện":j.status===3?"Hậu kỳ":received(db,j.id)>0?"Đã cọc":"Đã nhận lịch";
+    for (const who of new Set([j.owner,j.client,j.handoff?.from].filter(Number.isInteger)))
+      send(who,j,label);
+  }
+  db.log.unshift({ direct:true, date: day(), owner: id, a, ref: p.id || p.to || "" });
 }
 if (typeof module !== "undefined")
   module.exports = { migrate, seed, view, act, check };
