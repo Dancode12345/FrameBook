@@ -67,16 +67,13 @@ function personalCard(j) {
   };
   const location = j.city ? " &nbsp;📍" + esc(j.city) : "";
   const contact = [customer(j), esc(j.phone)].filter(Boolean).join(" ");
-  const heading = [esc(j.title), contact].filter(Boolean).join(" - ");
-  const status =
-    j.status < 0 ? "Đã huỷ" : !j.status ? "Chờ xác nhận" : paymentLabels[state];
+  const heading = [esc(j.title.toLocaleUpperCase("vi-VN")), contact].filter(Boolean).join(" - ");
   return `<article class="shoot ${state}">
- <div class="row"><small>${fmt(j.date)} ${formatTime(j.start)}-${formatTime(j.end)}${location}</small><mark>${status}</mark></div>
+ <div class="row"><small>${fmt(j.date)} ${formatTime(j.start)}-${formatTime(j.end)}${location}</small></div>
  <h3 class="job-heading">${heading}</h3>
  ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
  <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
- <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span>
- <span>Đã thu <b>${money(j.paid)}</b></span></div>
+ <span>Cọc hẹn <b>${money(j.depositDue || (j.paid < j.price ? j.paid : 0))}</b></span></div>
  ${
    j.status >= 0
      ? `<div class="actions status-tools">
@@ -296,7 +293,7 @@ function manual(id = 0, draft = null) {
           j.phone,
           'maxlength=25 autocomplete="tel"',
         ) +
-        `<label>Nội dung<textarea name="title" rows="2" maxlength="600" required placeholder="VD. Chụp kỷ yếu lớp 12A">${esc(j.title)}</textarea></label>`) +
+        `<label>Nội dung<textarea class="shoot-title" name="title" rows="2" maxlength="600" required placeholder="VD. Chụp kỷ yếu lớp 12A">${esc(j.title)}</textarea></label>`) +
     field("Ngày tháng", "date", "date", j.date || selected) +
     '<div class="pair">' +
     field("Bắt đầu", "start", "time", j.start || "08:00") +

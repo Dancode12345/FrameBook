@@ -1009,7 +1009,7 @@ dialog .pair button {padding-inline:5px;}
 .shoot.deposit {--tone:#1558a3;--wash:#e6f2ff;}
 .shoot.complete {--tone:#137045;--wash:#e2f5eb;}
 .shoot.cancelled {--tone:#595959;--wash:#efefef;}
-.shoot mark {background:var(--wash);color:var(--tone);font-weight:600;}
+.shoot-title {text-transform:uppercase;}
 .shoot h3 {margin:6px 0;}
 .shoot-money {display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;background:var(--wash);padding:12px;border-radius:10px;margin:14px 0;font-size:12px;}
 .shoot-money b {font-size:14px;color:var(--tone);}

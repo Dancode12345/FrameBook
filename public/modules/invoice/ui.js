@@ -63,24 +63,15 @@ function invoiceCanvas(j, bank) {
     qr.addData(transferPayload(bank.account, due, j.id));
     qr.make();
   }
+  const content = j.title.toLocaleUpperCase("vi-VN");
   const lines = [
     ["Khách hàng", j.manual ? j.customer : db.users[j.client]?.name],
     ["Điện thoại", j.phone || "Chưa cung cấp"],
-    ["Nhiếp ảnh gia", u.name],
-    ["Nội dung", j.title],
+    ["Nội dung", content],
     ["Thời gian", fmt(j.date) + "  ·  " + j.start + " – " + j.end],
     ["Địa điểm", j.city || "Chưa xác định"],
-    [
-      "Trạng thái",
-      j.status < 0
-        ? "Đã huỷ"
-        : j.status === 0
-          ? "Chờ xác nhận"
-          : paymentLabels[paymentState(j)],
-    ],
     ["Giá dịch vụ", money(j.price)],
     ["Cọc thoả thuận", money(j.depositDue || (j.paid < j.price ? j.paid : 0))],
-    ["Đã thu", money(j.paid)],
     ["Còn thanh toán", money(j.status < 0 ? 0 : Math.max(0, j.price - j.paid))],
   ];
   const ink = "#173b32",
@@ -113,7 +104,7 @@ function invoiceCanvas(j, bank) {
     230 + rows.reduce((n, [, r]) => n + 30 + r.length * 39, 0) + footer;
   canvas.setAttribute(
     "aria-label",
-    "Hoá đơn job " + j.id + " · " + j.title + " · Cọc cần chuyển " + money(due),
+    "Hoá đơn job " + j.id + " · " + content + " · Cọc cần chuyển " + money(due),
   );
   function textAt(value, x, y, style = font, color = ink) {
     g.fillStyle = color;
