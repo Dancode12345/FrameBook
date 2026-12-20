@@ -406,9 +406,10 @@ function scheduleTab(j) {
 function planner() {
   const all = mine(),
     group = filter.group || "active";
+  // Ngày được chọn chỉ dùng để đánh dấu và điền sẵn khi tạo lịch.
+  const selectedMonth = period();
   const scoped = all.filter(
-    (j) =>
-      j.date.startsWith(filter.date || period()) && scheduleTab(j) === group,
+    (j) => j.date.startsWith(selectedMonth) && scheduleTab(j) === group,
   );
   const list = scoped.filter((j) => j.offer && j.status !== 0);
   const other = scoped.filter((j) => !j.offer || j.status === 0);
