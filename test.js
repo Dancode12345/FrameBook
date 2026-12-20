@@ -104,9 +104,11 @@ function sessionData(d) {
     start: "08:00",
     end: "10:00",
     customer: "Hải",
+    phone: "0901234567",
     city: "Huế",
     price: 2000000,
     deposit: 300000,
+    depositReceived: true,
   };
 }
 test("Direct booking and deposit recorded once", () => {
@@ -199,7 +201,12 @@ test("Photographers manage their own services, tasks and conversations", () => {
   assert.throws(() => run(4, "hide", id));
   run(0, "hide", id);
   assert(!view(d, d.users[4]).offers.some((o) => o.id === id));
-  run(0, "task", 0, { name: "Chỉnh ảnh", date: d.jobs[0].date });
+  run(0, "task", 0, {
+    name: "Chỉnh ảnh",
+    time: "08:30",
+    place: "Studio",
+    date: d.jobs[0].date,
+  });
   run(0, "done", 0);
   assert.equal(view(d, d.users[0]).tasks[0].done, true);
   run(0, "msg", 0, { to: 1, info: "Hẹn gặp" });
@@ -257,4 +264,61 @@ test("All 12 services can be created and filtered independently from rentals", (
   }
   assert(!catalog.matchesPhoto({ type: 5 }, {}));
   assert(!catalog.matchesPhoto({ type: 1, hidden: true }, {}));
+});
+test("Deposit percentages use the server price and do not imply payment", () => {
+  for (const rate of [10, 20, 30]) {
+    const [d, run] = setup(),
+      p = {
+        ...sessionData(d),
+        depositRate: rate,
+        deposit: 1,
+        depositReceived: false,
+      };
+    const count = d.cash.length;
+    run(1, "manual", 0, p);
+    const saved = d.jobs.at(-1);
+    assert.equal(saved.depositDue, rate * 20000);
+    assert.equal(saved.phone, p.phone);
+    assert.equal(d.cash.length, count);
+    assert.equal(view(d, d.users[2]).jobs.at(-1).phone, undefined);
+    assert.throws(() => run(1, "manual", 0, p));
+    run(1, "move", saved.id, { ...p, price: 1000000 });
+    assert.equal(saved.depositDue, rate * 10000);
+  }
+});
+test("Paid deposits, invalid rates and invalid phones", () => {
+  const [d, run] = setup(),
+    p = { ...sessionData(d), depositRate: 20, deposit: 1 };
+  for (const invalid of [
+    { depositRate: 15 },
+    { phone: "123" },
+    { phone: "" },
+    { phone: "abc123456789" },
+  ])
+    assert.throws(() => run(1, "manual", 0, { ...p, ...invalid }));
+  run(1, "manual", 0, p);
+  assert.equal(d.cash[0].price, 400000);
+  assert.equal(d.cash.length, 3);
+  assert.throws(() => run(1, "manual", 0, p));
+  assert.equal(d.cash.length, 3);
+});
+test("Tasks validate dates, times, content and locations", () => {
+  const [d, run] = setup(),
+    p = {
+      date: "2027-01-10",
+      time: "13:30",
+      place: "Hội An",
+      name: "Giao ảnh",
+    };
+  for (const invalid of [
+    { date: "2027-02-29" },
+    { time: "24:01" },
+    { name: " " },
+    { place: "" },
+  ])
+    assert.throws(() => run(1, "task", 0, { ...p, ...invalid }));
+  run(1, "task", 0, p);
+  assert.equal(d.tasks[0].time, p.time);
+  assert.equal(d.tasks[0].place, p.place);
+  assert.equal(view(d, d.users[2]).tasks.length, 0);
 });

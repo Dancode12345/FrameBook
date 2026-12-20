@@ -19,6 +19,7 @@ module.exports = function handle({
   day,
   validDate,
   received,
+  depositFor,
 }) {
   switch (a) {
     case "manual":
@@ -49,20 +50,43 @@ module.exports = function handle({
         Object.assign(j, data);
         break;
       }
-      let total = amount(),
-        deposit = a === "manual" ? Number(p.deposit || 0) : 0;
+      const total = amount();
+      const phone = String(p.phone ?? j?.phone ?? "").trim();
       check(
-        Number.isSafeInteger(deposit) &&
-          deposit >= 0 &&
-          deposit <= total &&
-          (!j || received(db, j.id) <= total),
-        "Giá trị lịch phải đủ bù khoản đã thu",
+        (a === "move" && !j.phone && !phone) ||
+          (phone.length <= 25 &&
+            /^\+?\d{8,15}$/.test(phone.replace(/[ .()-]/g, ""))),
+        "Số điện thoại cần từ 8 đến 15 chữ số",
       );
+      const rate = a === "move" ? j.depositRate : p.depositRate;
+      check(
+        rate == null || [10, 20, 30].includes(rate),
+        "Tỷ lệ cọc không hợp lệ",
+      );
+      const target =
+        rate != null
+          ? depositFor(total, rate)
+          : a === "move"
+            ? (j.depositDue ?? 0)
+            : Number(p.deposit ?? 0);
+      check(
+        Number.isSafeInteger(target) &&
+          target >= 0 &&
+          target <= total &&
+          (a !== "move" || received(db, j.id) <= total),
+        "Giá trị lịch phải đủ bù khoản cọc và số tiền đã thu",
+      );
+      const deposit = a === "manual" && p.depositReceived === true ? target : 0;
       Object.assign(data, {
         title: str("title"),
         customer: str("customer"),
-        city: str("city"),
+        phone,
+        city: String(p.city ?? j?.city ?? "")
+          .trim()
+          .slice(0, 600),
         price: total,
+        depositRate: rate ?? null,
+        depositDue: target,
       });
       if (a === "move") {
         Object.assign(j, data);

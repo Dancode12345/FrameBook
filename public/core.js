@@ -4,6 +4,9 @@ const types =
     : serviceNames;
 const day = (n = 0) =>
   new Date(Date.now() + 25200000 + n * 86400000).toISOString().slice(0, 10);
+function depositFor(price, percent) {
+  return Math.round((price * percent) / 100);
+}
 function seed() {
   let users = [
     "Minh Anh",
@@ -267,6 +270,7 @@ function act(db, u, p) {
     day,
     validDate,
     received,
+    depositFor,
     types,
   });
   db.log.unshift({ date: day(), owner: id, a, ref: p.id || p.to || "" });

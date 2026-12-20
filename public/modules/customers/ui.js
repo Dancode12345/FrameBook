@@ -5,7 +5,14 @@ function customersPage() {
     list
       .filter((j) => j.manual)
       .map((j) =>
-        panel(customer(j) + " · " + fmt(j.date) + " · " + esc(j.title)),
+        panel(
+          customer(j) +
+            (j.phone ? " · " + esc(j.phone) : "") +
+            " · " +
+            fmt(j.date) +
+            " · " +
+            esc(j.title),
+        ),
       )
       .join("") +
     ([

@@ -1,11 +1,29 @@
-module.exports = function handle({ db, p, id, a, pro, date, str, check }) {
+module.exports = function handle({
+  db,
+  p,
+  id,
+  a,
+  pro,
+  validDate,
+  date,
+  str,
+  check,
+}) {
   switch (a) {
     case "task":
-      check(pro);
+      check(
+        pro &&
+          validDate(date) &&
+          typeof p.time === "string" &&
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time),
+        "Ngày hoặc thời gian không hợp lệ",
+      );
       db.tasks.push({
         owner: id,
         name: str("name"),
-        date: str("date"),
+        date,
+        time: p.time,
+        place: str("place"),
         done: false,
       });
       break;

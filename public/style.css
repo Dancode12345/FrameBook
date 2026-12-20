@@ -946,3 +946,47 @@ progress {
 .logout-confirm:hover {
   background: #991b27;
 }
+.task-details {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-details b {
+  display: block;
+  white-space: pre-line;
+  margin: 6px 0;
+  font-size: 16px;
+}
+.task-details small svg {width: 16px; height: 16px;}
+.step-label {letter-spacing: 2px; color: #816138; font-weight: 600;}
+.booking-summary {
+  padding: 16px;
+  background: #f7f4ed;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.booking-summary b {display:block;}
+.booking-summary .row {margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #ded8ca;}
+.deposit-rates {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+.deposit-rates button {background:#fff; color:#23483d; border:1px solid #ccd8d1;}
+.deposit-rates [aria-pressed="true"] {background:#214a3d;color:#fff;}
+.deposit-total {color:#214a3d; font-size:18px; font-weight:600;}
+.deposit-paid {flex-direction:row;align-items:center;gap:9px;}
+.deposit-paid input {width:18px;height:18px;accent-color:#214a3d;}
+.calendar button {min-width:0;}
+.calendar small {font-size:clamp(8px,2.4vw,10px);}
+dialog .pair {grid-template-columns:repeat(2,minmax(0,1fr));}
+dialog .pair button {padding-inline:5px;}
+.deposit-line {
+  display: table;
+  padding: 6px 12px;
+  background: #f7f2e7;
+  border-radius: 8px;
+  color: #705327;
+  font-size: 13px;
+  line-height: 20px;
+}
