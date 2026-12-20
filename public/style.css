@@ -208,7 +208,7 @@ nav button,
   display: none;
 }
 .hero {
-  height: clamp(465px, 36vw, 635px);
+  min-height: clamp(465px, 36vw, 635px);
   padding: clamp(63px, 5.6vw, 110px) 7%;
   background-size: cover;
   background-position: center 22%;
@@ -280,8 +280,9 @@ main {
   margin: 38px auto 78px;
   min-height: 52vh;
 }
-.landing {
-  margin-top: -51px;
+.hero p {
+  max-width: min(560px, 56%);
+  line-height: 1.7;
 }
 .search,
 article,
@@ -647,8 +648,8 @@ progress {
     display: none;
   }
   .hero {
-    height: 430px;
-    padding: 113px 5% 0;
+    min-height: 430px;
+    padding: 113px 5% 36px;
     background-position: 79% top;
     position: relative;
     isolation: isolate;
@@ -671,8 +672,7 @@ progress {
     font-size: 9px;
   }
   .landing {
-    margin-top: -43px;
-    position: relative;
+    margin-top: 24px;
   }
   .grid {
     grid-template-columns: 1fr;
