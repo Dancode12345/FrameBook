@@ -4,7 +4,7 @@ function passButton(j) {
   return btn("Pass lịch", "inviteEmployee("+j.id+")");
 }
 function inviteEmployee(id) {
-  const j=job(id), deposit=j.depositDue || j.paid;
+  const j=job(id), deposit=j.actualDeposit ?? (j.depositDue || j.paid);
   modal(title("Pass lịch") + panel(
     `<b>${esc(j.title)} · ${customer(j)}</b><p>${fmt(j.date)} · ${j.start}–${j.end} · ${esc(j.city)}</p>
     <div class="row">Hoa hồng từ cọc <b>${money(deposit)}</b></div>

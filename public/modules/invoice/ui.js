@@ -52,7 +52,7 @@ function payoutForm(id = 0) {
 }
 function depositLeft(j) {
   if (j.status <= 0 || j.status === 4) return 0;
-  return Math.max(0, Math.min(j.price, j.depositDue || 0) - j.paid);
+  return Math.max(0, Math.min(j.price, j.actualDeposit ?? j.depositDue ?? 0) - j.paid);
 }
 function invoiceCanvas(j, bank) {
   const canvas = document.createElement("canvas");

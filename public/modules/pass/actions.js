@@ -12,7 +12,7 @@ module.exports = function ({db, u, p, id, a, j, own, str, check, received, day, 
     check(to && !to.locked && to.id !== id && to.id !== j.client, "Kiểm tra email tài khoản nhận lịch.");
     const phone = str("phone").replace(/[ .()-]/g,"");
     check(/^\+?\d{8,15}$/.test(phone), "Số điện thoại không hợp lệ.");
-    const paid = received(db,j.id), deposit = j.depositDue || paid;
+    const paid = received(db,j.id), deposit = j.actualDeposit ?? (j.depositDue || paid);
     check(paid >= 0 && paid <= deposit && deposit < j.price, "Kiểm tra tiền cọc và số tiền đã thu.");
     j.invite = {to:to.id, from:id, name:str("employee"), phone, deposit, fee:j.price-deposit,
       key:db.mail.length+1};

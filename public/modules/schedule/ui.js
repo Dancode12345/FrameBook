@@ -90,30 +90,43 @@ function paymentDialog(id) {
     btn("Hoàn thành", "api({a:'settle',id:"+id+",state:'complete'})","dark"));
   const j = job(id),
     paid = j.paid,
-    due = j.depositDue || (paid < j.price ? paid : 0);
+    due = j.depositDue || (paid < j.price ? paid : 0),
+    actual = j.status === 1 && paid > 0 ? paid : j.actualDeposit || due;
+  const choices = due ? [["agreed", "Theo cọc hẹn · " + money(due)]] : [];
+  choices.push(["actual", "Đã thu số tiền khác"]);
   modal(
     title("Cập nhật trạng thái") +
       `<p>${esc(j.title)} · ${money(j.price)}</p><form>
  ${sel("Trạng thái", "state", Object.entries(paymentLabels), paymentState(j))}
- <div class="payment-input">${field("Tiền cọc (đồng)", "deposit", "number", due || "", "min=1 max=" + j.price)}</div>
+ <div class="payment-choice">${due ? sel("Tiền cọc", "mode", choices, actual === due ? "agreed" : "actual") : ""}</div>
+ <div class="payment-input">
+ ${field("Đã thu (VNĐ)", "deposit", "number", actual || "", "min=1 max=" + j.price)}
+ <small>Nhập tổng tiền cọc đã nhận của lịch này. Chi tiêu chỉ ghi phần chênh lệch.</small>
+ </div>
  <output class="booking-summary" aria-live="polite"></output><button>Xác nhận</button></form>`,
   );
   const f = pop.querySelector("form"),
     state = f.elements.state,
     input = f.elements.deposit;
   function update() {
-    const needs = state.value === "deposit" && !due;
+    const depositing = state.value === "deposit";
+    f.querySelector(".payment-choice").hidden = !depositing;
+    const needs = depositing && (!due || f.elements.mode.value === "actual");
     input.disabled = !needs;
     f.querySelector(".payment-input").hidden = !needs;
     const target =
       state.value === "complete"
         ? j.price
         : state.value === "deposit"
-          ? due || +digitsOf(input.value)
+          ? (needs ? +digitsOf(input.value) : due)
           : 0;
+    if (needs && (!Number.isSafeInteger(target) || target < 1 || target > j.price)) {
+      f.querySelector("output").textContent = "Nhập từ 1 ₫ đến " + money(j.price);
+      return;
+    }
     const delta = target - paid;
     f.querySelector("output").textContent =
-      "Đã thu " +
+      "Đã ghi sổ " +
       money(paid) +
       " · " +
       (delta > 0
@@ -123,6 +136,7 @@ function paymentDialog(id) {
           : "Không phát sinh giao dịch");
   }
   state.onchange = update;
+  if (f.elements.mode) f.elements.mode.onchange = update;
   input.addEventListener("input", update);
   update();
   f.onsubmit = async (e) => {
@@ -133,7 +147,9 @@ function paymentDialog(id) {
       a: "settle",
       id,
       state: state.value,
-      deposit: +digitsOf(input.value),
+      ...(state.value === "deposit" ? {
+        actualDeposit: input.disabled ? due : +digitsOf(input.value)
+      } : {}),
       expected: paid,
       expectedPrice: j.price,
       expectedStatus: j.status,

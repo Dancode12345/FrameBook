@@ -544,3 +544,32 @@ test("Identical and partial overlaps keep separate jobs, deposits and handoffs",
   run(1,"settle",3,{state:"deposit"});
   assert.equal(d.jobs[2].status,1);
 });
+
+test("Actual deposit replaces the collection target and only books the difference", () => {
+  const [d,run]=setup();
+  run(1,"manual",0,{...sessionData(d),depositReceived:false});
+  const settle = actualDeposit => run(1,"settle",3,{state:"deposit",actualDeposit});
+  const rows = () => d.cash.filter(x=>x.job===3);
+  for (const invalid of [0,-1,null,1.5,2000001,"100000"]) assert.throws(()=>settle(invalid));
+  assert.equal(rows().length,0);
+  settle(200000);
+  settle(200000);
+  assert.deepEqual(rows().map(c=>c.price),[200000]);
+  settle(500000);
+  assert.deepEqual(rows().map(c=>c.price),[300000,200000]);
+  settle(400000);
+  assert.equal(rows()[0].refund,true);
+  assert.equal(rows()[0].price,-100000);
+  run(1,"settle",3,{state:"complete"});
+  assert.equal(rows()[0].price,1600000);
+  assert.equal(rows().reduce((n,c)=>n+c.price,0),2000000);
+});
+test("Hand-off uses actual receipts even when less than the original quote",()=>{
+  const [d,run]=setup();
+  run(1,"manual",0,{...sessionData(d),depositReceived:false});
+  run(1,"settle",3,{state:"deposit",actualDeposit:150000});
+  run(1,"pass",3,{...invite,account:"demo3@frame.test"});
+  run(3,"accept",3,{key:d.jobs[2].invite.key});
+  assert.equal(d.jobs[2].handoff.fee,1850000);
+  assert.deepEqual(d.cash.filter(c=>c.job===3).map(c=>c.price),[150000]);
+});

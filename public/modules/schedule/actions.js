@@ -75,14 +75,19 @@ module.exports = function handle({
             p.expectedStatus === j.status,
           "Lịch đã thay đổi. Hãy tải lại trang.",
         );
-      const due =
-        j.depositDue || (paid > 0 && paid < j.price ? paid : Number(p.deposit));
+      const due = p.actualDeposit !== undefined ? p.actualDeposit :
+        (j.actualDeposit || j.depositDue || (paid > 0 && paid < j.price ? paid : Number(p.deposit)));
       if (p.state === "deposit")
         check(
           Number.isSafeInteger(due) && due > 0 && due <= j.price,
           "Hãy nhập số tiền cọc hợp lệ",
         );
-      if (p.state === "deposit" && !j.depositDue) j.depositDue = due;
+      if (p.state === "deposit") {
+        if (!j.depositDue) j.depositDue = due;
+        j.actualDeposit = due;
+      } else if (p.state === "unpaid") {
+        delete j.actualDeposit;
+      }
       if (p.state === "complete" && !j.depositDue && paid > 0 && paid < j.price)
         j.depositDue = paid;
       adjust(
