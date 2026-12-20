@@ -61,15 +61,17 @@ function moreJobActions(id) {
 function personalCard(j) {
   const state = paymentState(j),
     id = j.id;
-  const heading =
-    customer(j) +
-    (j.phone ? " (" + esc(j.phone) + ")" : "") +
-    " - " +
-    [esc(j.title), esc(j.city)].filter(Boolean).join(", ");
+  const formatTime = (time) => {
+    const [hour, minute] = time.split(":");
+    return Number(hour) + "h" + minute;
+  };
+  const location = j.city ? " &nbsp;📍" + esc(j.city) : "";
+  const contact = [customer(j), esc(j.phone)].filter(Boolean).join(" ");
+  const heading = [esc(j.title), contact].filter(Boolean).join(" - ");
   const status =
     j.status < 0 ? "Đã huỷ" : !j.status ? "Chờ xác nhận" : paymentLabels[state];
   return `<article class="shoot ${state}">
- <div class="row"><small>${fmt(j.date)} · ${j.start} – ${j.end}</small><mark>${status}</mark></div>
+ <div class="row"><small>${fmt(j.date)} ${formatTime(j.start)}-${formatTime(j.end)}${location}</small><mark>${status}</mark></div>
  <h3 class="job-heading">${heading}</h3>
  ${j.note ? "<p>" + esc(j.note) + "</p>" : ""}
  <div class="shoot-money"><span>Giá <b>${money(j.price)}</b></span>
