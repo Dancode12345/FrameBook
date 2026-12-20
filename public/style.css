@@ -1133,3 +1133,15 @@ dialog:has(#receipt) {width:min(620px,96vw);}
  .portrait {width:54px;height:54px}
 }
 #mail-bill canvas{width:100%;height:auto}.mini-face{width:42px;height:42px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:10px}
+
+/* Quản trị tài khoản */
+.account-search,.member-row {display:flex;align-items:center;gap:14px;justify-content:space-between;flex-wrap:wrap}
+.account-search {margin:20px 0}
+.account-search input {flex:1;min-width:180px}
+.member-row>div:first-child {flex:1;min-width:170px;overflow-wrap:anywhere}
+.member-row small {display:block;margin-top:5px}
+.member-state {padding:6px 12px;font-size:12px;color:#165239;background:#e4f4ea;border-radius:20px}
+.member-state.disabled {background:#fcebe7;color:#8a352e}
+.password-gate {max-width:530px;margin:5vh auto}
+.password-error {color:#92212a}
+@media(max-width:650px){.member-row .actions{width:100%;flex-wrap:wrap}}

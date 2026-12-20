@@ -63,6 +63,8 @@ async function api(p, after) {
     if (result.error) throw Error(result.error);
     let fresh = !db;
     mailEpoch++;
+    const issued = result.issued;
+    delete result.issued;
     db = result;
     u = db.me;
     if (fresh && u) page = "desk";
@@ -82,7 +84,8 @@ async function api(p, after) {
     pop.close();
     if (after) nav(after);
     else render();
-    if (p.a !== "read") notify("Đã cập nhật thành công");
+    if (issued) showIssued(issued);
+    else if (p.a !== "read") notify("Đã cập nhật thành công");
     return true;
   } catch (e) {
     notify(e.message);
@@ -185,6 +188,7 @@ function menu() {
 const links = () =>
   [
     ["desk", "layout-dashboard", "Tổng quan"],
+    ...(u?.isAdmin ? [["admin","users-round","Quản lý tài khoản"]] : []),
     ["tasks", "list-checks", "Công việc"],
     ["jobs", "calendar-days", "Lịch cá nhân"],
     ["pass", "repeat-2", "Pass lịch"],
@@ -232,6 +236,7 @@ function content() {
     );
   const pages = {
     desk: overview,
+    ...(u?.isAdmin ? {admin:accountsPage} : {}),
     jobs: planner,
     cash: ledger,
     pass: passPage,
@@ -244,6 +249,12 @@ function content() {
   return (pages[page] || overview)();
 }
 function render() {
+  if (u?.mustChange) {
+    $("#app").innerHTML = '<main class="password-gate">'+panel(title("Đổi mật khẩu lần đầu")+
+      "<p>Nhập mật khẩu tạm và chọn mật khẩu riêng để tiếp tục.</p>"+passwordFields()+
+      btn("Đăng xuất","api({a:\'logout\'},\'home\')","plain"))+"</main>";
+    return;
+  }
   let workspace = u && !["home", "find", "rent", "fav"].includes(page);
   $("#app").innerHTML =
     header() +

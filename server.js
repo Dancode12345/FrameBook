@@ -42,6 +42,31 @@ if (!row) {
 for (const {uid,email} of sql.prepare("SELECT uid,email FROM accounts").all())
   if (db.users[uid]) db.users[uid].login=email;
 save(db);
+const access = require("./accounts")(sql,check,save);
+async function configureOwner() {
+  const rl = require("node:readline/promises").createInterface({input:process.stdin,output:process.stdout});
+  try {
+    check(!access.hasOwner(),"Đã có admin. Hãy đăng nhập bằng tài khoản quản trị hiện tại.");
+    const email = (await rl.question("Email đăng nhập của bạn: ")).trim().toLowerCase();
+    const user = db.users.find(x=>x.login===email);
+    const name = user?.name || await rl.question("Chưa có tài khoản. Nhập họ tên để tạo mới: ");
+    const answer = await rl.question("Cấp quyền admin cho "+name+" ("+email+")? [y/N] ");
+    if (answer.trim().toLowerCase() !== "y") return;
+    const temp = access.setup(db,email,name);
+    console.log("Đã cấp quyền quản trị cho "+email);
+    if (temp) console.log("Mật khẩu tạm (chỉ hiện lần này): "+temp);
+    else console.log("Đăng nhập bằng mật khẩu hiện tại.");
+  } catch (e) {
+    console.error(e.message);
+    process.exitCode=1;
+  } finally {
+    rl.close();
+    sql.close();
+  }
+}
+if (require.main===module && process.argv.includes("--admin")) {
+  configureOwner();
+} else {
 const server = require("node:http").createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
@@ -82,11 +107,18 @@ const server = require("node:http").createServer(async (req, res) => {
       session = sessions.get(key),
       u = session?.exp > Date.now() ? db.users[session.id] : null;
     if (u?.locked) u = null;
+    let issued;
+    if (u?.mustChange) check(["read","logout","changePassword"].includes(p.a),"Hãy đổi mật khẩu trước khi tiếp tục.");
     if (p.a === "mailVersion") {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify({owner:u?.id, version:db.mail.find(m=>m.owner===u?.id)?.id||0}));
     }
-    if (p.a === "logout") {
+    if (["adminCreate","adminReset","adminLock","changePassword"].includes(p.a)) {
+      const outcome=access.manage(db,u,p,sessions,key);
+      db=outcome.next;
+      u=db.users[u.id];
+      issued=outcome.issued;
+    } else if (p.a === "logout") {
       sessions.delete(key);
       u = null;
     } else if (["login", "signup"].includes(p.a)) {
@@ -141,7 +173,7 @@ const server = require("node:http").createServer(async (req, res) => {
       u = db.users[u.id];
     }
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify(view(db, u)));
+    res.end(JSON.stringify({...access.response(db,u,view),issued}));
   } catch (e) {
     res.statusCode = 400;
     res.end(
@@ -160,3 +192,4 @@ server.listen(
   () => console.log("FrameBook http://localhost:" + server.address().port),
 );
 module.exports = server;
+}

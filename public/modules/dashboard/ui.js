@@ -112,7 +112,7 @@ function overview() {
        `<div class="overview-card"><div class="row">${name}${icon(symbol)}</div><strong>${value}</strong></div>`,
    )
    .join("")}</section></div>
- <div class="actions">${btn("Tài khoản nhận cọc", "payoutForm()") + btn(icon("refresh-cw") + " Làm mới", "api({a:'read'})")}</div>`;
+ <div class="actions">${btn("Tài khoản nhận cọc", "payoutForm()") + (demo?"":btn("Đổi mật khẩu","passwordDialog()")) + btn(icon("refresh-cw") + " Làm mới", "api({a:'read'})")}</div>`;
 }
 
 function profileForm() {

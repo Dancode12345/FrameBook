@@ -573,3 +573,66 @@ test("Hand-off uses actual receipts even when less than the original quote",()=>
   assert.equal(d.jobs[2].handoff.fee,1850000);
   assert.deepEqual(d.cash.filter(c=>c.job===3).map(c=>c.price),[150000]);
 });
+
+test("Admin setup, temporary passwords, access control and revocation", {timeout:15000}, async t=>{
+  const {spawn}=require("node:child_process"), fs=require("node:fs"), path=require("node:path");
+  const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"fb-admin-"));
+  const env={...process.env,DB_FILE:path.join(dir,"test.db"),PORT:"0"};
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const cli=spawn(process.execPath,["server.js","--admin"],{env,cwd:__dirname});
+  const email="owner@example.org";
+  let output="";
+  cli.stdout.setEncoding("utf8").on("data",s=>{
+    output+=s;
+    if(s.includes("Email đăng nhập")) cli.stdin.write(email+"\n");
+    if(s.includes("Nhập họ tên")) cli.stdin.write("Owner\n");
+    if(s.includes("[y/N]")) cli.stdin.write("y\n");
+  });
+  assert.equal((await require("node:events").once(cli,"close"))[0],0);
+  const pass=output.match(/lần này\): (\S+)/)[1];
+  const app=spawn(process.execPath,["server.js"],{env,cwd:__dirname});
+  try {
+    const [line]=await require("node:events").once(app.stdout,"data");
+    const url="http://127.0.0.1:"+String(line).match(/localhost:(\d+)/)[1]+"/api";
+    function client(){
+      let cookie="";
+      return async(a,p={})=>{
+        const r=await fetch(url,{method:"POST",headers:{cookie,"content-type":"application/json"},body:JSON.stringify({a,...p})});
+        cookie=r.headers.get("set-cookie")?.split(";")[0]||cookie;
+        return r.json();
+      };
+    }
+    const owner=client(), member=client();
+    assert.equal((await owner("login",{email,pass})).me.mustChange,true);
+    const data={name:"Member",email:"member@example.org"};
+    assert.ok((await owner("adminCreate",data)).error);
+    const first=await owner("changePassword",{current:pass,password:"new-pass-123"});
+    assert.ok(first.me.isAdmin);
+    assert.ok((await owner("adminLock",{id:first.me.id,locked:true})).error);
+    const created=await owner("adminCreate",data);
+    assert.ok((await owner("adminCreate",data)).error);
+    const current=created.issued.temp;
+    const pending=await member("login",{email:data.email,pass:current});
+    const id=pending.me.id;
+    assert.ok(pending.me.mustChange);
+    assert.ok((await member("changePassword",{current:"wrong",password:"new-pass-123"})).error);
+    assert.ok((await member("changePassword",{current,password:"new-pass-123"})).me);
+    assert.equal((await member("read")).accounts,undefined);
+    assert.ok((await member("adminReset",{id:first.me.id})).error);
+    assert.ok((await owner("adminReset",{id})).issued.temp);
+    assert.ok(!(await member("read")).me);
+    assert.ok((await member("login",{email:data.email,pass:"new-pass-123"})).error);
+    const temp=(await owner("adminReset",{id})).issued.temp;
+    const login={email:data.email,pass:temp};
+    assert.ok((await member("login",login)).me);
+    await owner("adminLock",{id,locked:true});
+    assert.ok(!(await member("read")).me);
+    assert.ok((await member("login",login)).error);
+    await owner("adminLock",{id,locked:false});
+    assert.ok((await member("login",login)).me.mustChange);
+  } finally {
+    const closed=require("node:events").once(app,"close");
+    app.kill();
+    await closed;
+  }
+});

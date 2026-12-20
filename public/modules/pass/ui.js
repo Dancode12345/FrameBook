@@ -51,11 +51,13 @@ async function openMail(id) {
 // Lấy thay đổi bằng một yêu cầu nhẹ, không đóng biểu mẫu đang nhập.
 let mailEpoch=0;
 setInterval(async()=>{
-  if (demo || !u || document.hidden || pop.open) return;
+  if (demo || !u || u.mustChange || document.hidden || pop.open) return;
   const stamp=mailEpoch, who=u.id;
   try {
     const result=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"a":"mailVersion"}'}).then(r=>r.json());
-    if (stamp!==mailEpoch || pop.open || u?.id!==who || result.owner!==who || result.version===(db.mail[0]?.id||0)) return;
+    if (stamp!==mailEpoch || pop.open || u?.id!==who) return;
+    if (result.owner!==who) { await api({a:"read"},"home"); return; }
+    if (result.version===(db.mail[0]?.id||0)) return;
     const next=await fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"a":"read"}'}).then(r=>r.json());
     if (stamp!==mailEpoch || pop.open || next.me?.id!==who) return;
     db=next; u=db.me;
