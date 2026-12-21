@@ -250,7 +250,10 @@ function content() {
   };
   return (pages[page] || overview)();
 }
+let disposeCarousel;
 function render() {
+  disposeCarousel?.();
+  disposeCarousel = null;
   applyTheme(db.appearance?.theme);
   if (u?.mustChange) {
     $("#app").innerHTML = '<main class="password-gate">'+panel(title("Đổi mật khẩu lần đầu")+
@@ -268,4 +271,6 @@ function render() {
         : "<main>" + content() + "</main>") +
     `<footer>${brand()} <small>${demo ? "Bản xem thử • Dữ liệu đặt lại khi tải lại trang" : "FrameBook Studio • Môi trường thử nghiệm"}</small></footer>`;
   icons();
+  const carousel = $(".hero-carousel");
+  if (carousel) disposeCarousel = mountCarousel(carousel);
 }

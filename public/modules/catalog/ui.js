@@ -66,18 +66,19 @@ const introductions = [
   ],
 ];
 function home() {
-  const [heading, emphasis, description] = introductions[slide];
-  return `<section class="hero${db.appearance?.banners?.[slide] ? " edited-banner" : ""}" style="background-image:linear-gradient(90deg,#10140fe0,transparent 78%),url(${bannerSource(slide)})">
-    ${u?.isAdmin ? btn(icon("camera")+" Sửa ảnh bìa", "editBanner("+slide+")", "edit-banner") : ""}
-    <div class="tag">FRAMEBOOK &nbsp; / &nbsp; DÀNH CHO NHIẾP ẢNH GIA</div>
-    <h1>${heading}<br><em>${emphasis}</em></h1>
-    <p>${description}</p>
-    <div class="actions">${introductions
-      .map(
-        ([label], i) =>
-          `<button type="button" aria-label="${label}" aria-pressed="${i === slide}" class="dot${i === slide ? " chosen" : ""}" onclick="slide=${i};render()"></button>`,
-      )
-      .join("")}</div>
+  return `<section class="hero-carousel" aria-label="Giới thiệu FrameBook" aria-roledescription="Trình chiếu">
+    ${introductions.map(([heading, emphasis, description], i) =>
+      `<div class="hero${db.appearance?.banners?.[i] ? " edited-banner" : ""}" aria-hidden="${i !== slide}" style="background-image:linear-gradient(90deg,#10140fe0,transparent 78%),url(${bannerSource(i)})">
+        <div class="tag">FRAMEBOOK &nbsp; / &nbsp; DÀNH CHO NHIẾP ẢNH GIA</div>
+        <h1>${heading}<br><em>${emphasis}</em></h1>
+        <p>${description}</p>
+      </div>`).join("")}
+    ${u?.isAdmin ? btn(icon("camera")+" Sửa ảnh bìa", "editBanner(slide)", "edit-banner") : ""}
+    <div class="actions hero-controls">
+      ${introductions.map(([label], i) =>
+        `<button type="button" aria-label="${label}" aria-pressed="${i === slide}" class="dot${i === slide ? " chosen" : ""}"></button>`).join("")}
+      <button type="button" class="hero-pause" aria-label="Tạm dừng trình chiếu"></button>
+    </div>
   </section>
   <main class="landing">
     ${cards(topOffers(db.offers))}
@@ -125,4 +126,99 @@ function detail(id) {
             ) + btn("Nhắn tin", `chat(${o.owner})`)
           : btn("Đăng nhập để đặt lịch", "login()", "dark")),
   );
+}
+
+let heroPaused = false;
+function mountCarousel(root) {
+  const panels = [...root.querySelectorAll(".hero")];
+  const dots = root.querySelectorAll(".dot");
+  const pause = root.querySelector(".hero-pause");
+  const count = panels.length;
+  let timer, drag, wheelTimer, wheelX = 0, wheelDone = false;
+
+  function schedule() {
+    clearTimeout(timer);
+    if (!heroPaused && !drag && !pop.open && !document.hidden)
+      timer = setTimeout(() => select(slide + 1), 5000);
+  }
+  function place(offset = 0, animate = false) {
+    panels.forEach((panel, i) => {
+      // Three panels occupy the previous, current and next slots.
+      const slot = (i - slide + count + 1) % count - 1;
+      const wrapping = Math.abs(slot - Number(panel.dataset.slot)) > 1;
+      panel.style.transition = animate && !wrapping ? "" : "none";
+      panel.style.transform = `translateX(calc(${slot * 100}% + ${offset}px))`;
+      panel.style.zIndex = slot === 0 ? "2" : wrapping ? "0" : "1";
+      panel.dataset.slot = slot;
+    });
+  }
+  function select(index, animate = true) {
+    slide = (index + count) % count;
+    place(0, animate);
+    panels.forEach((panel, i) => {
+      panel.setAttribute("aria-hidden", i !== slide);
+      dots[i].classList.toggle("chosen", i === slide);
+      dots[i].setAttribute("aria-pressed", i === slide);
+    });
+    schedule();
+  }
+  dots.forEach((dot, i) => dot.onclick = () => select(i));
+  function showPause() {
+    pause.classList.toggle("paused", heroPaused);
+    pause.setAttribute("aria-label", heroPaused ? "Tiếp tục trình chiếu" : "Tạm dừng trình chiếu");
+  }
+  pause.onclick = () => {
+    heroPaused = !heroPaused;
+    showPause();
+    schedule();
+  };
+  root.onkeydown = e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      select(slide + (e.key === "ArrowLeft" ? -1 : 1));
+    }
+  };
+  root.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || e.target.closest("button")) return;
+    drag = { id:e.pointerId, x:e.clientX, y:e.clientY, dx:0 };
+    root.setPointerCapture(e.pointerId);
+    schedule();
+  };
+  root.onpointermove = e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.dx && Math.abs(dx) <= Math.abs(e.clientY - drag.y)) return;
+    drag.dx = Math.max(-root.clientWidth, Math.min(root.clientWidth, dx));
+    place(drag.dx);
+  };
+  root.onpointerup = root.onpointercancel = root.onlostpointercapture = e => {
+    if (drag?.id !== e.pointerId) return;
+    const dx = drag.dx;
+    drag = null;
+    const commit = e.type === "pointerup" && Math.abs(dx) >= Math.min(60, root.clientWidth * .12);
+    select(slide - (commit ? Math.sign(dx) : 0));
+  };
+  root.onwheel = e => {
+    if (e.ctrlKey || drag || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    wheelX += e.deltaX;
+    if (!wheelDone && Math.abs(wheelX) >= 45) {
+      select(slide + Math.sign(wheelX));
+      wheelDone = true;
+    }
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { wheelX = 0; wheelDone = false; }, 180);
+    schedule();
+  };
+  const observer = new MutationObserver(schedule);
+  observer.observe(pop, {attributes:true, attributeFilter:["open"]});
+  document.addEventListener("visibilitychange", schedule);
+  showPause();
+  select(slide, false);
+  return () => {
+    clearTimeout(timer);
+    clearTimeout(wheelTimer);
+    observer.disconnect();
+    document.removeEventListener("visibilitychange", schedule);
+  };
 }
