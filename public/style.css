@@ -1229,38 +1229,10 @@ dialog .cover-preview {height:175px;object-fit:contain;background:#f6f5f1;border
 }
 .hero-controls .dot {position:relative;transition:width .25s}
 .hero-controls .dot::after {content:"";position:absolute;inset:-12px -4px}
-.hero-pause {
-  padding:0;
-  width:30px;
-  height:30px;
-  font-size:12px;
-  line-height:1;
-  color:white;
-  background:#0004;
-  border:1px solid #ffffff65;
-  border-radius:50%;
-}
 @media(max-width:600px){
   .hero-carousel .hero {padding-bottom:76px}
   .hero-controls {left:5%;bottom:30px;gap:12px}
 }
 @media(prefers-reduced-motion:reduce){
   .hero-carousel .hero,.hero-controls .dot {transition:none}
-}
-.hero-pause::before {
-  content:"";
-  display:block;
-  margin:auto;
-  box-sizing:content-box;
-  width:4px;
-  height:10px;
-  border-inline:3px solid currentColor;
-}
-.hero-pause.paused::before {
-  width:0;
-  height:0;
-  border:6px solid transparent;
-  border-left:9px solid currentColor;
-  border-right:0;
-  transform:translateX(1px);
 }

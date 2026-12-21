@@ -77,7 +77,6 @@ function home() {
     <div class="actions hero-controls">
       ${introductions.map(([label], i) =>
         `<button type="button" aria-label="${label}" aria-pressed="${i === slide}" class="dot${i === slide ? " chosen" : ""}"></button>`).join("")}
-      <button type="button" class="hero-pause" aria-label="Tạm dừng trình chiếu"></button>
     </div>
   </section>
   <main class="landing">
@@ -128,17 +127,15 @@ function detail(id) {
   );
 }
 
-let heroPaused = false;
 function mountCarousel(root) {
   const panels = [...root.querySelectorAll(".hero")];
   const dots = root.querySelectorAll(".dot");
-  const pause = root.querySelector(".hero-pause");
   const count = panels.length;
   let timer, drag, wheelTimer, wheelX = 0, wheelDone = false;
 
   function schedule() {
     clearTimeout(timer);
-    if (!heroPaused && !drag && !pop.open && !document.hidden)
+    if (!drag && !pop.open && !document.hidden)
       timer = setTimeout(() => select(slide + 1), 5000);
   }
   function place(offset = 0, animate = false) {
@@ -163,15 +160,6 @@ function mountCarousel(root) {
     schedule();
   }
   dots.forEach((dot, i) => dot.onclick = () => select(i));
-  function showPause() {
-    pause.classList.toggle("paused", heroPaused);
-    pause.setAttribute("aria-label", heroPaused ? "Tiếp tục trình chiếu" : "Tạm dừng trình chiếu");
-  }
-  pause.onclick = () => {
-    heroPaused = !heroPaused;
-    showPause();
-    schedule();
-  };
   root.onkeydown = e => {
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
@@ -213,7 +201,6 @@ function mountCarousel(root) {
   const observer = new MutationObserver(schedule);
   observer.observe(pop, {attributes:true, attributeFilter:["open"]});
   document.addEventListener("visibilitychange", schedule);
-  showPause();
   select(slide, false);
   return () => {
     clearTimeout(timer);
