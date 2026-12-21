@@ -39,6 +39,12 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   await require("node:events").once(server, "listening");
   const url = "http://127.0.0.1:" + server.address().port;
   assert.equal((await fetch(url)).status, 200);
+  const shared = await fetch(url + "/?fbclid=example&utm_source=chat");
+  assert.equal(shared.status, 200);
+  assert.match(shared.headers.get("content-type"), /text\/html/);
+  assert.equal(await shared.text(), await (await fetch(url + "/")).text());
+  assert.equal((await fetch(url + "/app.js?v=2")).status, 200);
+  assert.equal((await fetch(url + "/api?source=chat")).ok, false);
   function session() {
     let cookie = "";
     return async (a, p = {}) => {

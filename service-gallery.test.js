@@ -41,6 +41,12 @@ test("SQLite HTTP uploads, replaces and serves an independent cover for each off
     {env:{...process.env,DB_FILE:":memory:",PORT:"0"}});
   t.after(()=>app.kill());
   const url = (await once(app.stdout,"data"))[0].toString().trim().split(" ").at(-1);
+  const shared = await fetch(url + "/?fbclid=example&utm_source=chat");
+  assert.equal(shared.status, 200);
+  assert.match(shared.headers.get("content-type"), /text\/html/);
+  assert.equal(await shared.text(), await (await fetch(url + "/")).text());
+  assert.equal((await fetch(url + "/app.js?v=2")).status, 200);
+  assert.equal((await fetch(url + "/api?source=chat")).ok, false);
   const session = () => {
     let cookie = "";
     return async (a,fields) => {

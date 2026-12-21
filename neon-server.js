@@ -204,15 +204,16 @@ function server(pool) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     try {
-      if (/^\/cover\/[a-f0-9]{32}$/.test(req.url)) {
+      const path = req.url.split("?", 1)[0];
+      if (/^\/cover\/[a-f0-9]{32}$/.test(path)) {
         const c = await pool.connect();
         try {
-          const result = await c.query("SELECT image FROM fb_covers WHERE token=$1", [req.url.slice(7)]);
+          const result = await c.query("SELECT image FROM fb_covers WHERE token=$1", [path.slice(7)]);
           return covers.sendCover(res, result.rows[0]);
         } finally { c.release(); }
       }
-      if (req.url != "/api") {
-        const file = req.url === "/" ? "index.html" : req.url.slice(1),
+      if (path != "/api") {
+        const file = path === "/" ? "index.html" : path.slice(1),
           type = {
             html: "text/html",
             css: "text/css",

@@ -73,12 +73,13 @@ const server = require("node:http").createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   try {
-    if (/^\/cover\/[a-f0-9]{32}$/.test(req.url)) {
-      const row = sql.prepare("SELECT image FROM fb_covers WHERE token=?").get(req.url.slice(7));
+    const path = req.url.split("?", 1)[0];
+    if (/^\/cover\/[a-f0-9]{32}$/.test(path)) {
+      const row = sql.prepare("SELECT image FROM fb_covers WHERE token=?").get(path.slice(7));
       return covers.sendCover(res, row);
     }
-    if (req.url != "/api") {
-      const file = req.url === "/" ? "index.html" : req.url.slice(1),
+    if (path != "/api") {
+      const file = path === "/" ? "index.html" : path.slice(1),
         type = {
           html: "text/html",
           css: "text/css",
