@@ -5,8 +5,8 @@ function login(sign = false) {
         ? btn("Dùng thử", "as(1)", "dark")
         : form(
             sign ? "signup" : "login",
-            (sign ? field("Họ tên", "name") : "") +
-              field("Email", "email", "email") +
+            (sign ? field("Họ tên", "name") + '<label>Biệt danh công khai<input name="nickname" maxlength="50" placeholder="Tên hiển thị trên Tìm Photo"></label>' : "") +
+              field("Tên đăng nhập (email)", "email", "email") +
               field("Mật khẩu", "pass", "password", "", "minlength=8"),
             sign ? "Đăng ký" : "Đăng nhập",
             "",

@@ -5,7 +5,7 @@ const imageFormats = {
 };
 function imageEditor(kind, source = "", required = false) {
   const [title, w, h] = imageFormats[kind];
-  return `<div class="image-editor" data-kind="${kind}" data-src="${esc(source)}">
+  return `<div class="image-editor" data-kind="${kind}" data-required="${required}" data-src="${esc(source)}">
     <label>${title} · ${w}:${h}
       <input type="file" accept="image/jpeg,image/png,image/webp" ${required && !source ? "required" : ""}>
     </label>
@@ -27,6 +27,7 @@ function imageEditor(kind, source = "", required = false) {
 }
 function mountEditor(dialog) {
   const root = dialog.querySelector(".image-editor"), kind = root.dataset.kind;
+  const requiredCover = root.dataset.required === "true";
   const [,rw,rh,maxWidth] = imageFormats[kind];
   const form = root.closest("form"), input = root.querySelector("input[type=file]");
   const submit = form.querySelector("button:not([type=button])");
@@ -120,8 +121,8 @@ function mountEditor(dialog) {
   form.addEventListener("submit",e=>{
     try {
       if (submit.disabled) throw Error("Vui lòng chờ ảnh tải xong.");
+      if (!dirty && kind==="service" && !requiredCover) return;
       if (!dirty && kind==="avatar") {result.value=root.dataset.src;return;}
-      if (!img && kind==="service" && !root.dataset.src && !input.required) return;
       if (!img) throw Error("Hãy chọn ảnh.");
       const target=document.createElement("canvas");
       const mime=kind==="avatar"?"image/jpeg":"image/webp";

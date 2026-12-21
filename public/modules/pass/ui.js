@@ -1,5 +1,5 @@
 function passButton(j) {
-  if (j.status !== 1 || j.handoff || db.offers.find(o=>o.id===j.offer)?.type===5) return "";
+  if (j.status !== 1 || j.handoff || (j.bookedType ?? db.offers.find(o=>o.id===j.offer)?.type)===5) return "";
   if (j.invite) return respondButton("Thu hồi yêu cầu","withdraw",j.id,j.invite.key);
   return btn("Pass lịch", "inviteEmployee("+j.id+")");
 }
@@ -10,7 +10,7 @@ function inviteEmployee(id) {
     <div class="row">Hoa hồng từ cọc <b>${money(deposit)}</b></div>
     <div class="row">Công nhân viên <b>${money(j.price-deposit)}</b></div>`) +
     (deposit>j.paid ? "<p>Khi người nhận đồng ý, phần cọc còn thiếu sẽ được ghi thu. Chỉ gửi khi đã nhận đủ cọc.</p>":"") +
-    form("pass",field("Tên tài khoản (email đăng nhập)","account","email")+
+    form("pass",field("Tên đăng nhập người nhận (email)","account","email")+
       field("Tên nhân viên","employee","text","","maxlength=80")+
       field("Số điện thoại nhân viên","phone","tel","","maxlength=25"),"Xác nhận",id));
 }

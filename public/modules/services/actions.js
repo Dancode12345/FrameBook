@@ -31,18 +31,28 @@ module.exports = function handle({
       o.cover = cover();
       break;
     case "offer":
-      check(pro && types[+p.type]);
-      db.offers.push({
-        owner: id,
-        id: db.offers.length + 1,
+    case "editOffer": {
+      const editing = a === "editOffer";
+      if (editing) check(o && id === o.owner, "Bạn chỉ có thể sửa gói của mình.");
+      check(pro && Number.isInteger(+p.type) && types[+p.type]);
+      const fields = {
         title: str("title"),
         city: str("city"),
         info: str("info"),
         price: amount(),
         type: +p.type,
         ...(p.cover ? {cover: cover()} : {}),
-      });
+      };
+      if (editing) {
+        // A later category change must not change pass eligibility of booked jobs.
+        if (fields.type !== o.type) {
+          for (const job of db.jobs)
+            if (job.offer === o.id) job.bookedType ??= o.type;
+        }
+        Object.assign(o, fields);
+      } else db.offers.push({ owner: id, id: db.offers.length + 1, ...fields });
       break;
+    }
     case "hide":
       check(o && id === o.owner);
       o.hidden = !o.hidden;

@@ -64,13 +64,11 @@ async function api(p, after) {
         })
       ).json();
     if (result.error) throw Error(result.error);
-    let fresh = !db;
     mailEpoch++;
     const issued = result.issued;
     delete result.issued;
     db = result;
     u = db.me;
-    if (fresh && u) page = "desk";
     if (p.a === "task") { shift=monthDistance(p.date); filter={date:p.date}; }
     if (p.a === "manual" || p.a === "move") {
       filter = { date: p.date };

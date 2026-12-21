@@ -62,10 +62,11 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   );
   const member = await staff("signup", {
     email: "staff@example.org",
-    name: "Staff",
+    name: "Staff", nickname: "Nắng",
     pass: "staff-password",
   });
   assert.ok(member.me);
+  assert.equal(member.me.nickname, "Nắng");
   const image = fs.readFileSync(path.join(__dirname,"public/sample-3.webp"));
   const cover = "data:image/webp;base64," + image.toString("base64");
   const theme = {brand:"#102433", accent:"#563578", paper:"#eeeeee"};
@@ -83,7 +84,12 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   assert.match(service.cover, /^\/cover\//);
   assert.deepEqual(Buffer.from(await (await fetch(url + service.cover)).arrayBuffer()), image);
   await admin("likeOffer", {id: service.id, liked:true});
-  await staff("cover", {id: service.id, cover});
+  const edit = {id:service.id, title:"Chân dung", info:"Ảnh mới", city:"Hà Nội", type:1, price:1250000};
+  assert.ok((await admin("editOffer",edit)).error);
+  const same = (await staff("editOffer",edit)).offers.find(o => o.id === edit.id);
+  assert.equal(same.cover,service.cover);
+  assert.equal(same.price,1250000);
+  await staff("editOffer", {...edit, cover});
   const published = (await session()("read")).offers.find(o => o.id === service.id);
   assert.equal(published.likes, 1);
   assert.equal((await session()("read")).appearance.banners[1],banner);

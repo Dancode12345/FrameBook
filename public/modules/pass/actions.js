@@ -7,9 +7,10 @@ module.exports = function ({db, u, p, id, a, j, own, str, check, received, day, 
   }
   if (a === "pass") {
     check(own && j.status === 1 && j.offer && !j.invite && !j.handoff &&
-      db.offers.find(o => o.id === j.offer)?.type !== 5, "Lịch này không thể chuyển.");
-    const to = db.users.find(x => x.login === str("account").toLowerCase());
-    check(to && !to.locked && to.id !== id && to.id !== j.client, "Kiểm tra email tài khoản nhận lịch.");
+      (j.bookedType ?? db.offers.find(o => o.id === j.offer)?.type) !== 5, "Lịch này không thể chuyển.");
+    const login = str("account").toLowerCase();
+    const to = db.users.find(x => x.login === login);
+    check(to && !to.locked && to.id !== id && to.id !== j.client, "Nhập đúng email đăng nhập của người nhận lịch, không dùng biệt danh.");
     const phone = str("phone").replace(/[ .()-]/g,"");
     check(/^\+?\d{8,15}$/.test(phone), "Số điện thoại không hợp lệ.");
     const paid = received(db,j.id), deposit = j.actualDeposit ?? (j.depositDue || paid);

@@ -75,3 +75,23 @@ test("SQLite HTTP uploads, replaces and serves an independent cover for each off
   }
   assert.equal((await fetch(url+first.cover)).status,404);
 });
+
+test("Editing preserves existing bookings, visibility and likes, and Pass uses login despite duplicate nicknames", () => {
+  const d = seed();
+  const owner = d.users[2], o = d.offers[2], job = d.jobs[1];
+  const original = {title:job.title, price:job.price};
+  d.users[1].nickname = d.users[3].nickname = "Mây";
+  o.hidden = true;
+  o.likedBy = [0,1];
+  const edit = {a:"editOffer",id:o.id,price:890000,type:5,title:"Đèn",city:"Huế",info:"Ánh sáng"};
+  assert.throws(()=>act(d,d.users[1],edit));
+  act(d,owner,edit);
+  assert.equal(o.hidden,true);
+  assert.deepEqual(o.likedBy,[0,1]);
+  assert.equal(job.bookedType,2);
+  assert.deepEqual({title:job.title,price:job.price},original);
+  const pass = {a:"pass",id:job.id,employee:"Mây",phone:"0901234567"};
+  assert.throws(()=>act(d,owner,{...pass,account:"Mây"}));
+  act(d,owner,{...pass,account:"DEMO3@FRAME.TEST"});
+  assert.equal(job.invite.to,3);
+});

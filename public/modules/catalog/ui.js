@@ -22,6 +22,10 @@ function heart(id) {
   render();
   if (!u && !offer.sample) notify("Đã cập nhật trên thiết bị. Đăng nhập để bình chọn.");
 }
+function photoName(o) {
+  const owner = db.users[o.owner];
+  return esc(owner.nickname?.trim() || (o.sample ? owner.name : "Photo #" + (o.owner + 1)));
+}
 function cards(list) {
   return `<div class="grid">${list.map(o => {
     const liked = o.liked || ((!u || o.sample) && fav.includes(o.id));
@@ -29,7 +33,7 @@ function cards(list) {
     return `<article>
       <div class="cover" onclick="detail(${o.id})">${pic(o.type,o)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>
       <button class="love${liked ? " on" : ""}" onclick="heart(${o.id})" aria-pressed="${!!liked}" aria-label="${liked ? "Bỏ thích" : "Thích"} ${esc(o.title)}">${icon("heart")}${count}</button>
-      <div class="body"><div class="row"><b>${nameOf(o.owner)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div>
+      <div class="body"><div class="row"><b>${photoName(o)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div>
       <p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>
       ${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`;
   }).join("") || empty}</div>`;
@@ -86,7 +90,7 @@ function detail(id) {
       title(esc(o.title)) +
       "<b>" +
       (person.avatar ? '<img class="mini-face" alt="" src="'+esc(person.avatar)+'">' : "") +
-      esc(person.nickname || person.name) +
+      photoName(o) +
       " · " +
       esc(o.city) +
       "</b><p>" +
@@ -100,7 +104,7 @@ function detail(id) {
       "</h3>" +
       db.reviews
         .filter((p) => p.pro === o.owner)
-        .map((p) => "<p>" + esc(p.name) + " • " + esc(p.info) + "</p>")
+        .map((p) => "<p>" + esc(String(p.name || "Đánh giá").replace(/^Đánh giá • .* • ([1-5] ★)$/, "Đánh giá • $1")) + " • " + esc(p.info) + "</p>")
         .join("") +
       (o.sample
         ? "<p>Gói mẫu để tham khảo. Gói này không nhận đặt lịch hoặc tin nhắn.</p>"

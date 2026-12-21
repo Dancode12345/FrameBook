@@ -218,7 +218,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   ["profile","bio", "payout"].forEach((key) =>
     handlers.set(key, load("./modules/auth/actions")),
   );
-  ["offer", "hide", "cover", "likeOffer"].forEach((key) =>
+  ["offer", "editOffer", "hide", "cover", "likeOffer"].forEach((key) =>
     handlers.set(key, load("./modules/services/actions")),
   );
   [

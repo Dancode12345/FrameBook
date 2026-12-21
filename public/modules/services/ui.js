@@ -1,17 +1,21 @@
-function offer() {
+function offer(id = 0) {
+  const item = id ? db.offers.find(o => o.id === id && o.owner === u.id) : {};
+  if (!item) return;
+  const cities = [["", "Chọn tỉnh, thành"], ...provinceOptions];
+  if (item.city && !cities.some(([city]) => city === item.city))
+    cities.push([esc(item.city), esc(item.city)]);
   modal(
-    title("Đăng dịch vụ") +
+    title(id ? "Chỉnh sửa gói dịch vụ" : "Đăng dịch vụ") +
       form(
-        "offer",
-        sel("Danh mục", "type", serviceCatalog) +
-          field("Tên gói", "title") +
-          sel("Khu vực", "city", [
-            ["", "Chọn tỉnh, thành"],
-            ...provinceOptions,
-          ]) +
-          amount() +
-          info("Nội dung gói") + imageEditor("service"),
-        "Đăng gói",
+        id ? "editOffer" : "offer",
+        sel("Danh mục", "type", serviceCatalog, item.type) +
+          field("Tên gói", "title", "text", item.title) +
+          sel("Khu vực", "city", cities, item.city) +
+          field("Số tiền (đồng)", "price", "number", item.price) +
+          `<label>Nội dung gói<textarea name="info" maxlength="600" required>${esc(item.info)}</textarea></label>` +
+          imageEditor("service", item.cover),
+        id ? "Lưu thay đổi" : "Đăng gói",
+        id,
       ),
   );
 }
@@ -25,7 +29,8 @@ function servicesPage() {
     db.offers.filter(o => o.owner === u.id).map(o => panel(
       `<div class="service-item">${pic(o.type,o)}<div><h3>${esc(o.title)}</h3>
       <p>${money(o.price)} · ${o.likes || 0} lượt thích</p>
-      <div class="actions">${btn(o.cover ? "Đổi ảnh" : "Thêm ảnh", `changeCover(${o.id})`, "dark")}
+      <div class="actions">${btn("Sửa gói", `offer(${o.id})`, "dark")}
+      ${btn(o.cover ? "Đổi ảnh" : "Thêm ảnh", `changeCover(${o.id})`)}
       ${action(o.hidden ? "Hiện lại" : "Ẩn gói", "hide", o.id)}</div></div></div>`
     )).join("");
 }

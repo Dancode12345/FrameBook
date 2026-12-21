@@ -35,7 +35,7 @@ function updateAppearance(db, p, admin) {
   return args;
 }
 function takeCover(db, p) {
-  if (!["offer", "cover"].includes(p.a) || !p.cover) return;
+  if (!["offer", "editOffer", "cover"].includes(p.a) || !p.cover) return;
   const offer = p.a === "offer" ? db.offers.at(-1) : db.offers.find(o => o.id === +p.id);
   return packImage(offer);
 }

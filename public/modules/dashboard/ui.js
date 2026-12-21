@@ -118,7 +118,9 @@ function overview() {
 function profileForm() {
   modal(title("Cập nhật hồ sơ")+ `<form>
     ${imageEditor("avatar", u.avatar)}
-    <label>Biệt danh<input name="nickname" maxlength="50" value="${esc(u.nickname)}"></label>
+    <label>Tên đăng nhập để nhận Pass lịch<input readonly value="${esc(u.login)}" onclick="this.select()"></label>
+    <small>Gửi email này cho người muốn pass lịch cho bạn.</small>
+    <label>Biệt danh công khai<input name="nickname" placeholder="Photo #${u.id + 1}" maxlength="50" value="${esc(u.nickname)}"></label>
     <label>Tiểu sử<textarea name="bio" rows="4" maxlength="600">${esc(u.bio)}</textarea></label>
     <button>Lưu hồ sơ</button></form>`);
   pop.querySelector("form").onsubmit=async function(e){

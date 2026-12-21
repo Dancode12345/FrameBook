@@ -144,6 +144,7 @@ const server = require("node:http").createServer(async (req, res) => {
           id: db.users.length, login:email,
           name: p.name.trim().slice(0, 60),
           role: "Photographer",
+          nickname: String(p.nickname || "").trim().slice(0, 50),
         };
         sql.exec("BEGIN");
         try {

@@ -100,6 +100,7 @@ async function handle(c, p, key) {
         login,
         name: p.name.trim(),
         role: "Photographer",
+        nickname: String(p.nickname || "").trim().slice(0, 50),
       };
       if (create) {
         issued = { login, temp: temporary() };
