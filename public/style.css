@@ -389,9 +389,13 @@ dialog img {
   padding: 18px;
 }
 .body b {
+  overflow-wrap: anywhere;
   font-size: 17px;
 }
-.body b svg {
+.body p {
+  overflow-wrap: anywhere;
+}
+.body b svg, .body p svg {
   color: #ac793c;
 }
 .wide {
@@ -1197,7 +1201,7 @@ dialog .cover-preview {height:175px;object-fit:contain;background:#f6f5f1;border
   color:color-mix(in srgb,var(--brand) 48%,black)
 }
 .custom-theme .brand,.custom-theme main h2,.custom-theme .body b {color:color-mix(in srgb,var(--brand) 58%,black)}
-.custom-theme .brand svg,.custom-theme .search svg,.custom-theme .body b svg,
+.custom-theme .brand svg,.custom-theme .search svg,.custom-theme .body b svg,.custom-theme .body p svg,
 .custom-theme nav .active,.custom-theme main .tag {color:color-mix(in srgb,var(--accent) 65%,black)}
 .custom-theme .hero em,.custom-theme .hero .tag {color:color-mix(in srgb,var(--accent) 40%,white)}
 .custom-theme .hero .chosen {background:var(--accent)}

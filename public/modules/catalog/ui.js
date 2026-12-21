@@ -30,11 +30,13 @@ function cards(list) {
   return `<div class="grid">${list.map(o => {
     const liked = o.liked || ((!u || o.sample) && fav.includes(o.id));
     const count = o.sample ? "" : (o.likes || 0).toLocaleString("vi-VN");
+    const credit = `${photoName(o)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}`;
+    const title = esc(o.title);
     return `<article>
       <div class="cover" onclick="detail(${o.id})">${pic(o.type,o)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>
       <button class="love${liked ? " on" : ""}" onclick="heart(${o.id})" aria-pressed="${!!liked}" aria-label="${liked ? "Bỏ thích" : "Thích"} ${esc(o.title)}">${icon("heart")}${count}</button>
-      <div class="body"><div class="row"><b>${photoName(o)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div>
-      <p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>
+      <div class="body"><div class="row"><b>${o.type === 5 ? credit : title}</b></div>
+      <p>${o.type === 5 ? title : credit}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>
       ${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`;
   }).join("") || empty}</div>`;
 }
