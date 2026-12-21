@@ -24,13 +24,13 @@ const rules = fs
   })
   .join("\n");
 const images = Array.from({ length: 6 }, (_, i) => data(i + ".webp"));
+const sampleImages = Array.from({ length: 7 }, (_, i) => data("sample-" + (i+1) + ".webp"));
 const prelude =
-  "const images=" + JSON.stringify(images) + ",offlineRules={};\n" + rules;
+  "const images=" + JSON.stringify(images) + ",sampleImages=" + JSON.stringify(sampleImages) + ",offlineRules={};\n" + rules;
 const html = read("index.html")
   .replace(/<link[^>]*style.css[^>]*>/, () => "<style>" + css + "</style>")
   .replace(/<script src="([^"]+)"><\/script>/g, (_, path) => {
     const code = read(path)
-      .replace("${n}.webp", "${images[n]}")
       .replace("${[0, 4, 3][slide]}.webp", "${images[[0, 4, 3][slide]]}");
     return (
       "<script>\n" +

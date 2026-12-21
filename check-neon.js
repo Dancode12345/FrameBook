@@ -66,6 +66,19 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
     pass: "staff-password",
   });
   assert.ok(member.me);
+  const image = fs.readFileSync(path.join(__dirname,"public/sample-3.webp"));
+  const cover = "data:image/webp;base64," + image.toString("base64");
+  const service = (await staff("offer", {
+    type: 2, title: "Kỷ yếu", city: "Huế", price: 900000, info: "Ảnh lớp", cover,
+  })).offers.find(o => o.owner === member.me.id);
+  assert.match(service.cover, /^\/cover\//);
+  assert.deepEqual(Buffer.from(await (await fetch(url + service.cover)).arrayBuffer()), image);
+  await admin("likeOffer", {id: service.id, liked:true});
+  await staff("cover", {id: service.id, cover});
+  const published = (await session()("read")).offers.find(o => o.id === service.id);
+  assert.equal(published.likes, 1);
+  assert.notEqual(published.cover, service.cover);
+  assert.equal((await fetch(url + service.cover)).status,404);
   const job = await staff("manual", {
     title: "Ảnh gia đình",
     date: db.jobs[0].date,

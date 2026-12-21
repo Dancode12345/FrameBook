@@ -28,7 +28,9 @@ function readSource(file) {
       if (/^demo[0-7]@frame\.test$/i.test(a.email)) user.locked = true;
     }
     assert.ok(data.users[owner] && !data.users[owner].locked);
-    return { data, accounts, owner };
+    const covers = sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='fb_covers'").get()
+      ? sql.prepare("SELECT * FROM fb_covers").all() : [];
+    return { data, accounts, owner, covers };
   } finally {
     sql.close();
   }
@@ -47,6 +49,8 @@ async function transfer(client, src, commit = false) {
       .split(";")
       .filter((s) => s.trim()))
       await client.query(ddl);
+    for (const image of src.covers || [])
+      await require("./offer-images").saveCover(client, [image.offer_id, image.token, Buffer.from(image.image)]);
     for (const a of accounts)
       await client.query("INSERT INTO fb_accounts VALUES($1,$2,$3,$4)", [
         a.uid,

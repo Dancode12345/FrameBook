@@ -68,3 +68,9 @@ Máy chủ chỉ lắng nghe tại 127.0.0.1. Dữ liệu khởi tạo có tài 
 - Job tháng này tính theo ngày chụp. Tiền thu tháng này tính theo ngày giao dịch, gồm cả khoản thu riêng và trừ hoàn tiền trong tháng. Số job tích luỹ bằng số job đã nhận cộng số job đã pass. Tổng tiền tích luỹ chỉ gồm khoản thu gắn với job trừ hoàn tiền, bỏ qua chi phí phát sinh và giao dịch riêng. Biểu đồ gồm tháng hiện tại và 5 tháng trước, trong đó hoàn tiền là khoản chi.
 - Vào Tổng quan → Tài khoản nhận cọc, nhập tên và số tài khoản MB Bank của bạn một lần. Kiểm tra thông tin người nhận bằng ứng dụng ngân hàng trước khi gửi khách. Cấu hình được lưu theo người dùng trong SQLite.
 - Chọn Lịch cá nhân → Hoá đơn → Sao chép để dán ảnh vào tin nhắn. Dùng Tải ảnh nếu trình duyệt chặn bộ nhớ tạm. Mã QR tạo tại máy cho số cọc chưa nhận. Việc tạo mã không xác nhận đã chuyển tiền. Chỉ cập nhật Đã cọc sau khi kiểm tra giao dịch.
+
+### Ảnh và lượt thích gói dịch vụ
+
+- Ba banner lần lượt dùng `public/0.webp`, `public/4.webp` và `public/3.webp`. Bảy gói mẫu dùng các tệp riêng `public/sample-1.webp` đến `public/sample-7.webp` theo mã gói.
+- Trong Gói dịch vụ, chọn Tạo gói hoặc Thêm ảnh / Đổi ảnh. Trình duyệt nén một ảnh JPG, PNG hoặc WebP tối đa 20 MB thành WebP. Khi chưa có ảnh, gói thật hiển thị tên trên nền xanh. Máy chủ lưu ảnh riêng trong bảng `fb_covers`. Neon tự tạo bảng khi tải ảnh lần đầu với quyền CREATE. Sao lưu cả bảng này cùng dữ liệu ứng dụng.
+- Trang chủ hiển thị tối đa 20 gói chụp công khai, ưu tiên số lượt thích rồi mã gói mới nhất. Gói mẫu và thiết bị nằm trong danh mục tương ứng. Mỗi tài khoản được tính một lượt thích cho mỗi gói thật. Tim của khách chưa đăng nhập hoặc gói mẫu chỉ lưu trên thiết bị.

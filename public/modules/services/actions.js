@@ -11,7 +11,25 @@ module.exports = function handle({
   check,
   types,
 }) {
+  function cover() {
+    check(typeof p.cover === "string" && p.cover.length <= 220000 &&
+      /^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(p.cover),
+      "Ảnh không hợp lệ hoặc quá lớn.");
+    return p.cover;
+  }
   switch (a) {
+    case "likeOffer": {
+      check(o && !o.hidden && !db.users[o.owner].locked && typeof p.liked === "boolean");
+      const ids = new Set(o.likedBy);
+      if (p.liked) ids.add(id);
+      else ids.delete(id);
+      o.likedBy = [...ids];
+      break;
+    }
+    case "cover":
+      check(o && id === o.owner);
+      o.cover = cover();
+      break;
     case "offer":
       check(pro && types[+p.type]);
       db.offers.push({
@@ -22,6 +40,7 @@ module.exports = function handle({
         info: str("info"),
         price: amount(),
         type: +p.type,
+        ...(p.cover ? {cover: cover()} : {}),
       });
       break;
     case "hide":

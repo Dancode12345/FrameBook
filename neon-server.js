@@ -1,3 +1,4 @@
+const covers = require("./offer-images");
 const {
   randomBytes,
   scryptSync,
@@ -162,6 +163,8 @@ async function handle(c, p, key) {
   } else if (p.a !== "read") {
     check(u, "Vui lòng đăng nhập lại.");
     act(db, u, p);
+    const image = covers.takeCover(db, p);
+    if (image) await covers.saveCover(c, image);
     dirty = true;
   }
   if (dirty)
@@ -193,6 +196,13 @@ function server(pool) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     try {
+      if (/^\/cover\/[a-f0-9]{32}$/.test(req.url)) {
+        const c = await pool.connect();
+        try {
+          const result = await c.query("SELECT image FROM fb_covers WHERE token=$1", [req.url.slice(7)]);
+          return covers.sendCover(res, result.rows[0]);
+        } finally { c.release(); }
+      }
       if (req.url != "/api") {
         const file = req.url === "/" ? "index.html" : req.url.slice(1),
           type = {

@@ -14,12 +14,30 @@ function search() {
   }</div><button>${icon("search")} Tìm kiếm</button></form>`;
 }
 function heart(id) {
-  fav = fav.includes(id) ? fav.filter((x) => x !== id) : fav.concat(id);
+  const offer = db.offers.find(o => o.id === id);
+  if (!offer) return;
+  if (u && !offer.sample) return api({a: "likeOffer", id, liked: !offer.liked});
+  fav = fav.includes(id) ? fav.filter(x => x !== id) : fav.concat(id);
   localStorage.fbFav = JSON.stringify(fav);
   render();
+  if (!u && !offer.sample) notify("Đã cập nhật trên thiết bị. Đăng nhập để bình chọn.");
 }
 function cards(list) {
-  return `<div class="grid">${list.map((o) => `<article><div class="cover" onclick="detail(${o.id})">${pic(o.type)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>${btn(icon("heart"), `heart(${o.id})`, fav.includes(o.id) ? "love on" : "love")}<div class="body"><div class="row"><b>${nameOf(o.owner)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div><p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`).join("") || empty}</div>`;
+  return `<div class="grid">${list.map(o => {
+    const liked = o.liked || ((!u || o.sample) && fav.includes(o.id));
+    const count = o.sample ? "" : (o.likes || 0).toLocaleString("vi-VN");
+    return `<article>
+      <div class="cover" onclick="detail(${o.id})">${pic(o.type,o)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>
+      <button class="love${liked ? " on" : ""}" onclick="heart(${o.id})" aria-pressed="${!!liked}" aria-label="${liked ? "Bỏ thích" : "Thích"} ${esc(o.title)}">${icon("heart")}${count}</button>
+      <div class="body"><div class="row"><b>${nameOf(o.owner)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div>
+      <p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>
+      ${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`;
+  }).join("") || empty}</div>`;
+}
+function topOffers(offers) {
+  return offers.filter(o => !o.sample && !o.hidden && o.type !== 5)
+    .sort((a,b) => (b.likes || 0) - (a.likes || 0) || b.id - a.id)
+    .slice(0,20);
 }
 const introductions = [
   [
@@ -52,8 +70,8 @@ function home() {
       .join("")}</div>
   </section>
   <main class="landing">
-    ${title("Photographer nổi bật", go("Xem tất cả " + icon("arrow-up-right"), "find"))}
-    ${cards(available().slice(0, 4))}
+    ${cards(topOffers(db.offers))}
+    <div class="all-offers">${go("Xem tất cả gói dịch vụ " + icon("arrow-up-right"), "find")}</div>
   </main>`;
 }
 function available() {
@@ -63,7 +81,7 @@ function detail(id) {
   let o = db.offers.find((x) => x.id === id),
     person = db.users[o.owner];
   modal(
-    pic(o.type) +
+    pic(o.type, o) +
       title(esc(o.title)) +
       "<b>" +
       (person.avatar ? '<img class="mini-face" alt="" src="'+esc(person.avatar)+'">' : "") +

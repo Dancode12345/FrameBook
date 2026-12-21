@@ -1,3 +1,4 @@
+const covers = require("./offer-images");
 const { DatabaseSync } = require("node:sqlite"),
   { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto"),
   { readFileSync } = require("node:fs"),
@@ -8,6 +9,7 @@ const sql = new DatabaseSync(process.env.DB_FILE || "framebook.db"),
 sql.exec(
   "CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS accounts(email TEXT PRIMARY KEY,uid INTEGER,salt TEXT,hash BLOB)",
 );
+sql.exec(covers.schema);
 function save(db) {
   sql
     .prepare("INSERT OR REPLACE INTO state VALUES(1,?)")
@@ -71,6 +73,10 @@ const server = require("node:http").createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
   try {
+    if (/^\/cover\/[a-f0-9]{32}$/.test(req.url)) {
+      const row = sql.prepare("SELECT image FROM fb_covers WHERE token=?").get(req.url.slice(7));
+      return covers.sendCover(res, row);
+    }
     if (req.url != "/api") {
       const file = req.url === "/" ? "index.html" : req.url.slice(1),
         type = {
@@ -168,7 +174,18 @@ const server = require("node:http").createServer(async (req, res) => {
     } else if (p.a !== "read") {
       let copy = structuredClone(db);
       act(copy, copy.users[u?.id], p);
-      save(copy);
+      const image = covers.takeCover(copy, p);
+      if (image) {
+        sql.exec("BEGIN");
+        try {
+          sql.prepare("INSERT OR REPLACE INTO fb_covers VALUES(?,?,?)").run(...image);
+          save(copy);
+          sql.exec("COMMIT");
+        } catch (error) {
+          sql.exec("ROLLBACK");
+          throw error;
+        }
+      } else save(copy);
       db = copy;
       u = db.users[u.id];
     }

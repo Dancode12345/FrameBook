@@ -139,7 +139,9 @@ function visibleOffers(db, id) {
       samples.push({ ...offer, sample: true });
     }
   }
-  return active.concat(samples);
+  return active.concat(samples).map(({ likedBy = [], ...offer }) => ({
+    ...offer, likes: likedBy.length, liked: likedBy.includes(id),
+  }));
 }
 function view(db, u) {
   ensureCalendarIds(db);
@@ -215,7 +217,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   ["profile","bio", "payout"].forEach((key) =>
     handlers.set(key, load("./modules/auth/actions")),
   );
-  ["offer", "hide"].forEach((key) =>
+  ["offer", "hide", "cover", "likeOffer"].forEach((key) =>
     handlers.set(key, load("./modules/services/actions")),
   );
   [

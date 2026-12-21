@@ -18,9 +18,12 @@ const $ = (s) => document.querySelector(s),
   title = (s, r = "") => `<div class="row"><h2>${s}</h2>${r}</div>`,
   empty = '<div class="panel">Chưa có dữ liệu phù hợp.</div>',
   nameOf = (id) => esc(db.users[id]?.name),
-  pic = (type) => {
-    const n = serviceImages[type] ?? 0;
-    return `<img src="${n}.webp" alt="${types[type]}">`;
+  pic = (type, offer) => {
+    let src = offer.cover;
+    if (!src && offer.id <= 7 && offer.owner < 8)
+      src = typeof sampleImages === "undefined" ? `sample-${offer.id}.webp` : sampleImages[offer.id - 1];
+    if (!src) return `<div class="no-cover">${icon("camera")}<span>${esc(offer.title)}</span></div>`;
+    return `<img loading="lazy" src="${esc(src)}" alt="${esc(offer.title)}">`;
   };
 let db,
   u,
@@ -85,7 +88,7 @@ async function api(p, after) {
     if (after) nav(after);
     else render();
     if (issued) showIssued(issued);
-    else if (p.a !== "read") notify("Đã cập nhật thành công");
+    else if (p.a !== "read" && p.a !== "likeOffer") notify("Đã cập nhật thành công");
     return true;
   } catch (e) {
     notify(e.message);
@@ -227,7 +230,7 @@ function content() {
   if (page === "fav")
     return (
       title("Đã yêu thích") +
-      cards(db.offers.filter((o) => fav.includes(o.id) && !o.hidden))
+      cards(db.offers.filter((o) => (o.liked || ((!u || o.sample) && fav.includes(o.id))) && !o.hidden))
     );
   if (!u)
     return (
