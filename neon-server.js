@@ -162,8 +162,13 @@ async function handle(c, p, key) {
     dirty = true;
   } else if (p.a !== "read") {
     check(u, "Vui lòng đăng nhập lại.");
-    act(db, u, p);
-    const image = covers.takeCover(db, p);
+    let image;
+    if (p.a === "siteBanner" || p.a === "siteTheme")
+      image = covers.updateAppearance(db, p, admin());
+    else {
+      act(db, u, p);
+      image = covers.takeCover(db, p);
+    }
     if (image) await covers.saveCover(c, image);
     dirty = true;
   }

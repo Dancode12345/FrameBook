@@ -173,8 +173,13 @@ const server = require("node:http").createServer(async (req, res) => {
       );
     } else if (p.a !== "read") {
       let copy = structuredClone(db);
-      act(copy, copy.users[u?.id], p);
-      const image = covers.takeCover(copy, p);
+      let image;
+      if (p.a === "siteBanner" || p.a === "siteTheme")
+        image = covers.updateAppearance(copy, p, access.isAdmin(u) && !u.mustChange);
+      else {
+        act(copy, copy.users[u?.id], p);
+        image = covers.takeCover(copy, p);
+      }
       if (image) {
         sql.exec("BEGIN");
         try {

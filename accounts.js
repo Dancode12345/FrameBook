@@ -109,6 +109,6 @@ function accounts(sql, check, save) {
     }
     return result;
   }
-  return {setup,manage,response,hasOwner:()=>!!owner.get()};
+  return {setup,manage,response,isAdmin,hasOwner:()=>!!owner.get()};
 }
 module.exports = accounts;

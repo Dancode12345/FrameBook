@@ -68,6 +68,15 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   assert.ok(member.me);
   const image = fs.readFileSync(path.join(__dirname,"public/sample-3.webp"));
   const cover = "data:image/webp;base64," + image.toString("base64");
+  const theme = {brand:"#102433", accent:"#563578", paper:"#eeeeee"};
+  assert.ok((await staff("siteBanner",{slot:1,cover,isAdmin:true})).error);
+  assert.ok((await staff("siteTheme",theme)).error);
+  await admin("siteTheme",theme);
+  const banner = (await admin("siteBanner",{slot:1,cover})).appearance.banners[1];
+  assert.deepEqual(Buffer.from(await (await fetch(url + banner)).arrayBuffer()),image);
+  assert.deepEqual((await session()("read")).appearance.theme,theme);
+  await admin("siteTheme",{reset:true});
+  assert.equal((await session()("read")).appearance.theme,undefined);
   const service = (await staff("offer", {
     type: 2, title: "Kỷ yếu", city: "Huế", price: 900000, info: "Ảnh lớp", cover,
   })).offers.find(o => o.owner === member.me.id);
@@ -77,6 +86,8 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   await staff("cover", {id: service.id, cover});
   const published = (await session()("read")).offers.find(o => o.id === service.id);
   assert.equal(published.likes, 1);
+  assert.equal((await session()("read")).appearance.banners[1],banner);
+  assert.equal((await fetch(url+banner)).status,200);
   assert.notEqual(published.cover, service.cover);
   assert.equal((await fetch(url + service.cover)).status,404);
   const job = await staff("manual", {

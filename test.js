@@ -618,6 +618,18 @@ test("Admin setup, temporary passwords, access control and revocation", {timeout
     assert.ok((await member("changePassword",{current:"wrong",password:"new-pass-123"})).error);
     assert.ok((await member("changePassword",{current,password:"new-pass-123"})).me);
     assert.equal((await member("read")).accounts,undefined);
+    const colors = {brand:"#143258",accent:"#AF3311",paper:"#eef1fa"};
+    assert.ok((await member("siteTheme", {...colors, isAdmin:true})).error);
+    assert.ok((await owner("siteTheme", {...colors, paper:"invalid"})).error);
+    await owner("siteTheme", colors);
+    assert.deepEqual((await client()("read")).appearance.theme, colors);
+    const cover = "data:image/webp;base64,"+fs.readFileSync(path.join(__dirname,"public/1.webp")).toString("base64");
+    assert.ok((await member("siteBanner",{slot:0,cover})).error);
+    assert.ok((await owner("siteBanner",{slot:3,cover})).error);
+    await owner("siteBanner",{slot:0,cover});
+    assert.match((await client()("read")).appearance.banners[0], /^\/cover\//);
+    await owner("siteBanner",{slot:0,reset:true});
+    assert.equal((await client()("read")).appearance.banners[0],undefined);
     assert.ok((await member("adminReset",{id:first.me.id})).error);
     assert.ok((await owner("adminReset",{id})).issued.temp);
     assert.ok(!(await member("read")).me);

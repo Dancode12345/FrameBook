@@ -30,8 +30,7 @@ const prelude =
 const html = read("index.html")
   .replace(/<link[^>]*style.css[^>]*>/, () => "<style>" + css + "</style>")
   .replace(/<script src="([^"]+)"><\/script>/g, (_, path) => {
-    const code = read(path)
-      .replace("${[0, 4, 3][slide]}.webp", "${images[[0, 4, 3][slide]]}");
+    const code = read(path);
     return (
       "<script>\n" +
       (path === "core.js" ? prelude : "") +

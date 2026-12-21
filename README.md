@@ -74,3 +74,9 @@ Máy chủ chỉ lắng nghe tại 127.0.0.1. Dữ liệu khởi tạo có tài 
 - Ba banner lần lượt dùng `public/0.webp`, `public/4.webp` và `public/3.webp`. Bảy gói mẫu dùng các tệp riêng `public/sample-1.webp` đến `public/sample-7.webp` theo mã gói.
 - Trong Gói dịch vụ, chọn Tạo gói hoặc Thêm ảnh / Đổi ảnh. Trình duyệt nén một ảnh JPG, PNG hoặc WebP tối đa 20 MB thành WebP. Khi chưa có ảnh, gói thật hiển thị tên trên nền xanh. Máy chủ lưu ảnh riêng trong bảng `fb_covers`. Neon tự tạo bảng khi tải ảnh lần đầu với quyền CREATE. Sao lưu cả bảng này cùng dữ liệu ứng dụng.
 - Trang chủ hiển thị tối đa 20 gói chụp công khai, ưu tiên số lượt thích rồi mã gói mới nhất. Gói mẫu và thiết bị nằm trong danh mục tương ứng. Mỗi tài khoản được tính một lượt thích cho mỗi gói thật. Tim của khách chưa đăng nhập hoặc gói mẫu chỉ lưu trên thiết bị.
+
+### Giao diện và cắt ảnh
+
+Tài khoản quản trị hiện tại mở **Không gian làm việc → Giao diện** để chỉnh ba ảnh bìa, thử bảng màu hoặc tự chọn màu chủ đạo, điểm nhấn và nền trang. Chọn **Lưu màu** để công khai, **Bỏ thay đổi** để huỷ bản xem thử. Trên trang chủ, admin cũng có thể chọn chấm chuyển ảnh rồi bấm **Sửa ảnh bìa**. Khôi phục ảnh hoặc màu mặc định là hai thao tác độc lập.
+
+Ảnh bìa dùng khung 5:2, gói dịch vụ 4:3 và ảnh đại diện 1:1. Kéo ảnh để căn, phóng to rồi chỉnh ngang/dọc, xoay hoặc thay đổi ánh sáng và màu. Mỗi lần lưu chỉ giữ phần đã cắt. Giữ lại ảnh gốc nếu muốn lấy lại vùng bên ngoài khung. Ảnh bìa sử dụng các khoá âm trong fb_covers và không thay ảnh gói dịch vụ.

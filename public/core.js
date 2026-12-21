@@ -164,6 +164,7 @@ function view(db, u) {
       locked,
       bio, nickname, avatar,
     })),
+    appearance: db.appearance || {},
     offers: visibleOffers(db, id),
     jobs: db.jobs.flatMap((j) =>
       [j.owner, j.client].includes(id)

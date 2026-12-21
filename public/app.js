@@ -111,6 +111,7 @@ function modal(html) {
   pop.innerHTML =
     btn(icon("x"), "pop.close()", "close") + html + '<div class="err"></div>';
   pop.showModal();
+  if (pop.querySelector(".image-editor")) mountEditor(pop);
   pop.scrollTop = 0;
   icons();
 }
@@ -191,7 +192,7 @@ function menu() {
 const links = () =>
   [
     ["desk", "layout-dashboard", "Tổng quan"],
-    ...(u?.isAdmin ? [["admin","users-round","Quản lý tài khoản"]] : []),
+    ...(u?.isAdmin ? [["admin","users-round","Quản lý tài khoản"], ["appearance","camera","Giao diện"]] : []),
     ["tasks", "list-checks", "Công việc"],
     ["jobs", "calendar-days", "Lịch cá nhân"],
     ["pass", "repeat-2", "Pass lịch"],
@@ -239,7 +240,7 @@ function content() {
     );
   const pages = {
     desk: overview,
-    ...(u?.isAdmin ? {admin:accountsPage} : {}),
+    ...(u?.isAdmin ? {admin:accountsPage, appearance:appearancePage} : {}),
     jobs: planner,
     cash: ledger,
     pass: passPage,
@@ -252,6 +253,7 @@ function content() {
   return (pages[page] || overview)();
 }
 function render() {
+  applyTheme(db.appearance?.theme);
   if (u?.mustChange) {
     $("#app").innerHTML = '<main class="password-gate">'+panel(title("Đổi mật khẩu lần đầu")+
       "<p>Nhập mật khẩu tạm và chọn mật khẩu riêng để tiếp tục.</p>"+passwordFields()+

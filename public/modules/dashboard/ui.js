@@ -117,24 +117,12 @@ function overview() {
 
 function profileForm() {
   modal(title("Cập nhật hồ sơ")+ `<form>
-    <label>Ảnh đại diện<input type="file" accept="image/*" id="photo"></label>
+    ${imageEditor("avatar", u.avatar)}
     <label>Biệt danh<input name="nickname" maxlength="50" value="${esc(u.nickname)}"></label>
     <label>Tiểu sử<textarea name="bio" rows="4" maxlength="600">${esc(u.bio)}</textarea></label>
     <button>Lưu hồ sơ</button></form>`);
   pop.querySelector("form").onsubmit=async function(e){
     e.preventDefault();
-    const data=valuesOf(this), file=this.querySelector("#photo").files[0];
-    let avatar=u.avatar || "";
-    if(file) {
-      try {
-        const img=await createImageBitmap(file), canvas=document.createElement("canvas");
-        canvas.width=canvas.height=320;
-        const size=Math.min(img.width,img.height);
-        canvas.getContext("2d").drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,320,320);
-        img.close();
-        avatar=canvas.toDataURL("image/jpeg",0.84);
-      } catch {pop.querySelector(".err").textContent="Không đọc được ảnh. Hãy chọn ảnh khác.";return;}
-    }
-    api({a:"profile",...data,avatar});
+    api({a:"profile", ...valuesOf(this)});
   };
 }

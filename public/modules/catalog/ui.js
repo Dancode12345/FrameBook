@@ -58,7 +58,8 @@ const introductions = [
 ];
 function home() {
   const [heading, emphasis, description] = introductions[slide];
-  return `<section class="hero" style="background-image:linear-gradient(90deg,#10140fe0,transparent 78%),url(${[0, 4, 3][slide]}.webp)">
+  return `<section class="hero${db.appearance?.banners?.[slide] ? " edited-banner" : ""}" style="background-image:linear-gradient(90deg,#10140fe0,transparent 78%),url(${bannerSource(slide)})">
+    ${u?.isAdmin ? btn(icon("camera")+" Sửa ảnh bìa", "editBanner("+slide+")", "edit-banner") : ""}
     <div class="tag">FRAMEBOOK &nbsp; / &nbsp; DÀNH CHO NHIẾP ẢNH GIA</div>
     <h1>${heading}<br><em>${emphasis}</em></h1>
     <p>${description}</p>
