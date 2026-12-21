@@ -47,3 +47,19 @@ test("Sample cards and details do not advertise booking or messaging", () => {
     assert.doesNotMatch(html, /Đăng nhập để đặt lịch|Gửi yêu cầu|Nhắn tin/);
   }
 });
+
+test("Photo cards emphasize Vietnamese concepts and respect public nickname casing", () => {
+  const owner = { nickname: "NG.KHVNH" };
+  const ctx = { db: { users: [owner] }, u: null, fav: [], types: [],
+    icon: String, btn: String, pic: () => "", money: String, esc: String };
+  require("node:vm").runInNewContext(
+    require("node:fs").readFileSync(__dirname + "/public/modules/catalog/ui.js","utf8"), ctx);
+  const offer = { owner: 0, title: "Concept Tự Do", type: 1 };
+  assert.match(ctx.cards([offer]), /<b>CONCEPT TỰ DO<\/b>.*\s*<p>Ng\.Khvnh/);
+  for (const name of ["Ng.Khvnh", "NG.Khvnh", "MiNH Studio", "ABC"]) {
+    owner.nickname = name;
+    assert.equal(ctx.photoName(offer), name);
+  }
+  assert.equal(offer.title, "Concept Tự Do");
+  assert.match(ctx.cards([{...offer, type: 5, title: "Máy ảnh"}]), /<p>Máy ảnh<\/p>/);
+});

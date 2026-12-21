@@ -24,14 +24,17 @@ function heart(id) {
 }
 function photoName(o) {
   const owner = db.users[o.owner];
-  return esc(owner.nickname?.trim() || (o.sample ? owner.name : "Photo #" + (o.owner + 1)));
+  const nickname = owner.nickname?.trim();
+  // Correct the legacy public spelling only. Preserve all other photographer branding.
+  if (nickname === "NG.KHVNH") return "Ng.Khvnh";
+  return esc(nickname || (o.sample ? owner.name : "Photo #" + (o.owner + 1)));
 }
 function cards(list) {
   return `<div class="grid">${list.map(o => {
     const liked = o.liked || ((!u || o.sample) && fav.includes(o.id));
     const count = o.sample ? "" : (o.likes || 0).toLocaleString("vi-VN");
     const credit = `${photoName(o)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}`;
-    const title = esc(o.title);
+    const title = esc(o.type === 5 ? o.title : o.title.toLocaleUpperCase("vi-VN"));
     return `<article>
       <div class="cover" onclick="detail(${o.id})">${pic(o.type,o)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>
       <button class="love${liked ? " on" : ""}" onclick="heart(${o.id})" aria-pressed="${!!liked}" aria-label="${liked ? "Bỏ thích" : "Thích"} ${esc(o.title)}">${icon("heart")}${count}</button>
