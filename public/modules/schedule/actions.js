@@ -21,6 +21,10 @@ module.exports = function handle({
   received,
   depositFor,
 }) {
+  function nextJobId() {
+    db.lastJobId ??= db.jobs.reduce((max, job) => Math.max(max, job.id), 0);
+    return ++db.lastJobId;
+  }
   // Ghi chênh lệch theo số đã nhận, không sửa lịch sử thu chi cũ.
   function adjust(target, category) {
     const paid = received(db, j.id);
@@ -167,7 +171,7 @@ module.exports = function handle({
       }
       let b = {
         ...data,
-        id: db.jobs.length + 1,
+        id: nextJobId(),
         owner: id,
         client: id,
         manual: true,
@@ -216,12 +220,20 @@ module.exports = function handle({
         price: block ? 0 : o.price,
         note: str("note"),
         status: block ? 1 : 0,
-        id: db.jobs.length + 1,
+        id: nextJobId(),
       };
       free(b.owner, b);
       db.jobs.push(b);
       break;
     }
+    case "deleteSchedule":
+      check(own && client && j.manual && !j.pass && j.previous == null &&
+        !j.passedBy?.length && [-1, 1].includes(j.status),
+        "Chỉ có thể xoá lịch tự tạo chưa bàn giao.");
+      check(!db.cash.some((entry) => entry.job === j.id),
+        "Lịch có giao dịch. Hãy dùng Huỷ lịch hoàn tiền.");
+      db.jobs.splice(db.jobs.indexOf(j), 1);
+      break;
     case "cancel":
       check(
         (own && j.offer && j.status >= 0) ||

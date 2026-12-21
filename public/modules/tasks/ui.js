@@ -11,6 +11,15 @@ function newTask() {
       '<label>Nội dung<textarea name="name" rows="3" required maxlength="600"></textarea></label>',
   );
 }
+function confirmTaskDelete(uid) {
+  const task = db.tasks.find((item) => item.uid === uid);
+  if (!task) return;
+  modal(title("Xoá lịch công việc?") +
+    `<p><b>${esc(task.name)}</b></p><p>${fmt(task.date)} · ${esc(task.time)}</p>
+    <p>Bạn sẽ không thể khôi phục công việc này.</p>
+    <div class="logout-actions">${btn("Huỷ", "pop.close()")}
+    ${btn("Xác nhận xoá", `api({a:'deleteTask',uid:${uid}})`, "logout-confirm")}</div>`);
+}
 function tasksPage() {
   // Giữ chỉ số gốc theo chủ sở hữu khi đổi thứ tự hiển thị.
   const now = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16);
@@ -31,7 +40,9 @@ function tasksPage() {
           .map(({ task: t, index }) =>
             panel(`<div class="row"><div class="task-details"><small>${icon("calendar-days")}${fmt(t.date)} · ${esc(t.time || "Chưa có giờ")}</small>
         <b>${esc(t.name)}</b><small>${icon("map-pin")}${esc(t.place || "Chưa có địa điểm")}</small></div>
-        ${action(t.done ? "Mở lại" : "Hoàn tất", "done", index)}</div>`),
+        <div class="stack">
+        ${btn(t.done ? "Mở lại" : "Hoàn tất", `api({a:'done',id:${index},uid:${t.uid}})`)}
+        ${btn("Xoá lịch", `confirmTaskDelete(${t.uid})`, "refund-button")}</div></div>`),
           )
           .join("")
       );

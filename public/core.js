@@ -187,6 +187,9 @@ function view(db, u) {
 function migrate(db) {
   for (const user of db.users) user.role = "Photographer";
   db.reviews ??= (db.posts || []).filter((post) => Number.isInteger(post.pro));
+  db.lastJobId ??= db.jobs.reduce((max, job) => Math.max(max, job.id), 0);
+  db.nextTaskId ??= 0;
+  for (const task of db.tasks) task.uid ??= db.nextTaskId++;
   return db;
 }
 const handlers = new Map();
@@ -206,6 +209,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
     "book",
     "block",
     "cancel",
+    "deleteSchedule",
     "next",
     "album",
     "review",
@@ -219,7 +223,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   ["msg"].forEach((key) =>
     handlers.set(key, load("./modules/messages/actions")),
   );
-  ["task", "done"].forEach((key) =>
+  ["task", "done", "deleteTask"].forEach((key) =>
     handlers.set(key, load("./modules/tasks/actions")),
   );
 }

@@ -459,3 +459,34 @@ test("Overview uses shoot dates, payment dates and job-only lifetime receipts", 
   assert.equal(result.lifetimeJobs, 5);
   assert.equal(result.lifetimeIncome, 1500000);
 });
+test("Task deletion checks owner and never reuses a removed task ID", () => {
+  const [d, run] = setup();
+  const task = { name: "Giao ảnh", place: "Huế", date: "2028-05-03", time: "10:00" };
+  d.tasks.push({ owner: 1, ...task });
+  require("./public/core").migrate(d);
+  const uid = d.tasks[0].uid;
+  run(1, "task", 0, task);
+  assert.throws(() => run(2, "deleteTask", 0, { uid }));
+  run(1, "deleteTask", 0, { uid });
+  run(1, "task", 0, task);
+  assert.throws(() => run(1, "deleteTask", 0, { uid }));
+  assert.throws(() => run(1, "done", 0, { uid }));
+  assert.equal(d.tasks.length, 2);
+});
+test("Only the owner can delete an unlinked manual shoot, preserving IDs and cash", () => {
+  const [d, run] = setup();
+  const data = { ...sessionData(d), depositReceived: false };
+  run(1, "manual", 0, data);
+  delete d.lastJobId;
+  require("./public/core").migrate(d);
+  assert.throws(() => run(2, "deleteSchedule", 3));
+  assert.throws(() => run(0, "deleteSchedule", 2));
+  run(1, "deleteSchedule", 3);
+  run(1, "manual", 0, sessionData(d));
+  assert.equal(d.jobs.at(-1).id, 4);
+  assert.throws(() => run(1, "deleteSchedule", 3));
+  assert.throws(() => run(1, "deleteSchedule", 4));
+  run(1, "cancel", 4, { expected: 300000 });
+  assert.throws(() => run(1, "deleteSchedule", 4));
+  assert.deepEqual(d.cash.filter(c => c.job === 4).map(c => c.price), [-300000, 300000]);
+});
