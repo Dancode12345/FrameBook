@@ -17,7 +17,20 @@ module.exports = function handle({
       "Ảnh không hợp lệ hoặc quá lớn.");
     return p.cover;
   }
+  function rememberCategory(offer) {
+    for (const job of db.jobs)
+      if (job.offer === offer.id) job.bookedType ??= offer.type;
+  }
+  function lastId() {
+    return db.lastOfferId ??= db.offers.reduce((max, item) => Math.max(max, item.id), 0);
+  }
   switch (a) {
+    case "deleteOffer":
+      check(o && o.owner === id, "Gói không còn tồn tại hoặc bạn không có quyền xoá.");
+      lastId();
+      rememberCategory(o);
+      db.offers.splice(db.offers.indexOf(o), 1);
+      break;
     case "likeOffer": {
       check(o && !o.hidden && !db.users[o.owner].locked && typeof p.liked === "boolean");
       const ids = new Set(o.likedBy);
@@ -45,12 +58,12 @@ module.exports = function handle({
       };
       if (editing) {
         // A later category change must not change pass eligibility of booked jobs.
-        if (fields.type !== o.type) {
-          for (const job of db.jobs)
-            if (job.offer === o.id) job.bookedType ??= o.type;
-        }
+        if (fields.type !== o.type) rememberCategory(o);
         Object.assign(o, fields);
-      } else db.offers.push({ owner: id, id: db.offers.length + 1, ...fields });
+      } else {
+        db.lastOfferId = lastId() + 1;
+        db.offers.push({ owner: id, id: db.lastOfferId, ...fields });
+      }
       break;
     }
     case "hide":

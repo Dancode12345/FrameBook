@@ -167,7 +167,9 @@ async function handle(c, p, key) {
     if (p.a === "siteBanner" || p.a === "siteTheme")
       image = covers.updateAppearance(db, p, admin());
     else {
+      const removeCover = p.a === "deleteOffer" && db.offers.find(o => o.id === +p.id)?.cover;
       act(db, u, p);
+      if (removeCover) await c.query("DELETE FROM fb_covers WHERE offer_id=$1", [+p.id]);
       image = covers.takeCover(db, p);
     }
     if (image) await covers.saveCover(c, image);

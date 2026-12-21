@@ -96,6 +96,11 @@ test("SQLite to PostgreSQL and HTTP accounts", async (t) => {
   assert.equal((await fetch(url+banner)).status,200);
   assert.notEqual(published.cover, service.cover);
   assert.equal((await fetch(url + service.cover)).status,404);
+  assert.ok((await admin("deleteOffer", {id: service.id})).error);
+  assert.equal((await fetch(url + published.cover)).status,200);
+  assert.ok(!(await staff("deleteOffer", {id: service.id})).error);
+  assert.equal((await fetch(url + published.cover)).status,404);
+  assert.equal((await fetch(url + banner)).status,200);
   const job = await staff("manual", {
     title: "Ảnh gia đình",
     date: db.jobs[0].date,

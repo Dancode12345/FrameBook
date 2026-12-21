@@ -74,6 +74,11 @@ test("SQLite HTTP uploads, replaces and serves an independent cover for each off
     assert.deepEqual(Buffer.from(await r.arrayBuffer()),data(n));
   }
   assert.equal((await fetch(url+first.cover)).status,404);
+  assert.ok((await bob("deleteOffer",{id})).error);
+  await alice("deleteOffer",{id});
+  assert.equal((await fetch(url+updated.cover)).status,404);
+  assert.equal((await fetch(url+second.cover)).status,200);
+  assert.ok(!(await session()("read")).offers.some(o => o.id === id));
 });
 
 test("Editing preserves existing bookings, visibility and likes, and Pass uses login despite duplicate nicknames", () => {
@@ -94,4 +99,23 @@ test("Editing preserves existing bookings, visibility and likes, and Pass uses l
   assert.throws(()=>act(d,owner,{...pass,account:"Mây"}));
   act(d,owner,{...pass,account:"DEMO3@FRAME.TEST"});
   assert.equal(job.invite.to,3);
+});
+
+test("Deleting a hidden service preserves history, blocks new bookings and never recycles IDs", () => {
+  const db = seed(), actor = db.users[2];
+  const job = db.jobs[1], id = job.offer, cash = structuredClone(db.cash);
+  const item = {...db.offers.find(o=>o.id===id)};
+  act(db, actor, {a:"hide", id});
+  act(db, actor, {a:"deleteOffer", id});
+  assert.equal(job.bookedType,item.type);
+  assert.equal(job.price,item.price);
+  assert.deepEqual(db.cash,cash);
+  assert.ok(!view(db,actor).offers.some(o=>o.id===id));
+  for (const a of ["book","hide","editOffer","deleteOffer"])
+    assert.throws(()=>act(db,actor,{...item,a,id}));
+  act(db,actor,{...item,a:"offer"});
+  const latest = db.offers.at(-1).id;
+  act(db,actor,{a:"deleteOffer",id:latest});
+  act(db,actor,{...item,a:"offer"});
+  assert.ok(db.offers.at(-1).id > latest);
 });

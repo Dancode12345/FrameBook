@@ -181,10 +181,11 @@ const server = require("node:http").createServer(async (req, res) => {
         act(copy, copy.users[u?.id], p);
         image = covers.takeCover(copy, p);
       }
-      if (image) {
+      if (image || p.a === "deleteOffer") {
         sql.exec("BEGIN");
         try {
-          sql.prepare("INSERT OR REPLACE INTO fb_covers VALUES(?,?,?)").run(...image);
+          if (image) sql.prepare("INSERT OR REPLACE INTO fb_covers VALUES(?,?,?)").run(...image);
+          else sql.prepare("DELETE FROM fb_covers WHERE offer_id=?").run(+p.id);
           save(copy);
           sql.exec("COMMIT");
         } catch (error) {
