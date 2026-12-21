@@ -121,7 +121,15 @@ const received = (db, job, exclude) =>
         : 0),
     0,
   );
+// Neon loads the JSON state directly, without the SQLite migration.
+function ensureCalendarIds(db) {
+  if (db.nextTaskId != null && db.lastJobId != null) return;
+  db.lastJobId ??= db.jobs.reduce((max, job) => Math.max(max, job.id), 0);
+  db.nextTaskId ??= 0;
+  for (const task of db.tasks) task.uid ??= db.nextTaskId++;
+}
 function view(db, u) {
+  ensureCalendarIds(db);
   let id = u?.id,
     pro = !!u;
   return {
@@ -186,6 +194,7 @@ function migrate(db) {
   db.log = (db.log || []).filter(l => !["take","approve","reject","transfer"].includes(l.a) && !(l.a === "pass" && !l.direct));
   for (const user of db.users) user.role = "Photographer";
   db.reviews ??= (db.posts || []).filter((post) => Number.isInteger(post.pro));
+  ensureCalendarIds(db);
   return db;
 }
 const handlers = new Map();
@@ -205,6 +214,7 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
     "book",
     "block",
     "cancel",
+    "deleteSchedule",
     "next",
     "album",
     "review",
@@ -218,11 +228,12 @@ if (typeof module !== "undefined" || typeof offlineRules !== "undefined") {
   ["msg"].forEach((key) =>
     handlers.set(key, load("./modules/messages/actions")),
   );
-  ["task", "done"].forEach((key) =>
+  ["task", "done", "deleteTask"].forEach((key) =>
     handlers.set(key, load("./modules/tasks/actions")),
   );
 }
 function act(db, u, p) {
+  ensureCalendarIds(db);
   check(u && !u.locked, "Vui lòng đăng nhập");
   let id = u.id,
     a = p.a,

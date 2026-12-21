@@ -41,6 +41,22 @@ function paymentState(j) {
   if (!j.offer || !j.status) return "pending";
   return j.status === 4 ? "complete" : j.paid > 0 ? "deposit" : "unpaid";
 }
+function deleteScheduleButton(j) {
+  if (!j.manual || j.owner !== u.id || j.client !== u.id || j.invite ||
+      j.handoff || ![-1, 1].includes(j.status) ||
+      db.cash.some((entry) => entry.job === j.id)) return "";
+  return btn("Xoá lịch", `confirmScheduleDelete(${j.id})`, "refund-button");
+}
+function confirmScheduleDelete(id) {
+  const j = job(id);
+  if (!j || !deleteScheduleButton(j)) return;
+  modal(title("Xoá lịch chụp?") +
+    `<p><b>${esc(j.title)} – ${customer(j)}</b></p>
+    <p>${fmt(j.date)} · ${esc(j.start)} – ${esc(j.end)}</p>
+    <p>Lịch sẽ bị xoá vĩnh viễn và không nằm trong mục Đã huỷ.</p>
+    <div class="logout-actions">${btn("Huỷ", "pop.close()")}
+    ${action("Xác nhận xoá", "deleteSchedule", id, "logout-confirm")}</div>`);
+}
 function moreJobActions(id) {
   const j = job(id);
   if (!j || j.owner !== u.id || j.status < 0) return;
@@ -57,7 +73,7 @@ function moreJobActions(id) {
   const contact = j.manual ? "" : btn("Nhắn tin", `chat(${j.client})`);
   modal(
     title("Khác") +
-      `<div class="stack">${edit + passButton(j) + contact + album + (j.handoff ? btn("Chi tiết thu chi", "reviewJob("+id+")") : btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button"))}</div>`,
+      `<div class="stack">${edit + passButton(j) + contact + album + deleteScheduleButton(j) + (j.handoff ? btn("Chi tiết thu chi", "reviewJob("+id+")") : btn("Huỷ lịch hoàn tiền", `refundDialog(${id})`, "refund-button"))}</div>`,
   );
 }
 function personalCard(j) {
@@ -78,7 +94,7 @@ function personalCard(j) {
  <div class="shoot-bottom"><div class="actions status-tools">
  ${j.status<0 || j.invite || (j.handoff && j.status===4) ? "" : !j.status ? action("Xác nhận lịch","next",id,"dark") : btn("Cập nhật trạng thái", "paymentDialog("+id+")","dark")}
  ${btn("Hoá đơn","invoice("+id+")")}
- ${j.status>=0 ? btn("Khác","moreJobActions("+id+")"):""}
+ ${j.status>=0 ? btn("Khác","moreJobActions("+id+")"):deleteScheduleButton(j)}
  </div><small>${money(j.handoff?.fee ?? j.price)}</small></div>
  ${j.link ? `<a href="${esc(j.link)}" target="_blank" rel="noreferrer">Mở album ↗</a>` : ""}
  </article>`;
