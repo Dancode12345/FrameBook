@@ -128,6 +128,19 @@ function ensureCalendarIds(db) {
   db.nextTaskId ??= 0;
   for (const task of db.tasks) task.uid ??= db.nextTaskId++;
 }
+function visibleOffers(db, id) {
+  const active = [], samples = [];
+  for (const offer of db.offers) {
+    const owner = db.users[offer.owner];
+    if (!owner || (offer.hidden && owner.id !== id)) continue;
+    if (!owner.locked) active.push(offer);
+    else if (!offer.hidden && owner.id >= 0 && owner.id < 8 &&
+             owner.login === `demo${owner.id}@frame.test`) {
+      samples.push({ ...offer, sample: true });
+    }
+  }
+  return active.concat(samples);
+}
 function view(db, u) {
   ensureCalendarIds(db);
   let id = u?.id,
@@ -149,9 +162,7 @@ function view(db, u) {
       locked,
       bio, nickname, avatar,
     })),
-    offers: db.offers.filter(
-      (o) => o.owner === id || (!o.hidden && !db.users[o.owner].locked),
-    ),
+    offers: visibleOffers(db, id),
     jobs: db.jobs.flatMap((j) =>
       [j.owner, j.client].includes(id)
         ? [

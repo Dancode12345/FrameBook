@@ -19,7 +19,7 @@ function heart(id) {
   render();
 }
 function cards(list) {
-  return `<div class="grid">${list.map((o) => `<article><div class="cover" onclick="detail(${o.id})">${pic(o.type)}<span>${types[o.type]}</span></div>${btn(icon("heart"), `heart(${o.id})`, fav.includes(o.id) ? "love on" : "love")}<div class="body"><div class="row"><b>${nameOf(o.owner)} ${db.users[o.owner].verified ? icon("badge-check") : ""}</b></div><p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`).join("") || empty}</div>`;
+  return `<div class="grid">${list.map((o) => `<article><div class="cover" onclick="detail(${o.id})">${pic(o.type)}<span>${types[o.type]}${o.sample ? " · Mẫu" : ""}</span></div>${btn(icon("heart"), `heart(${o.id})`, fav.includes(o.id) ? "love on" : "love")}<div class="body"><div class="row"><b>${nameOf(o.owner)} ${!o.sample && db.users[o.owner].verified ? icon("badge-check") : ""}</b></div><p>${esc(o.title)}</p><div class="row"><small>${icon("map-pin")} ${esc(o.city)}</small><strong>${money(o.price)}</strong></div>${btn(o.type === 5 ? "Xem gói thuê" : "Xem hồ sơ", `detail(${o.id})`, "soft wide")}</div></article>`).join("") || empty}</div>`;
 }
 const introductions = [
   [
@@ -83,7 +83,9 @@ function detail(id) {
         .filter((p) => p.pro === o.owner)
         .map((p) => "<p>" + esc(p.name) + " • " + esc(p.info) + "</p>")
         .join("") +
-      (u?.id === o.owner
+      (o.sample
+        ? "<p>Gói mẫu để tham khảo. Gói này không nhận đặt lịch hoặc tin nhắn.</p>"
+        : u?.id === o.owner
         ? go("Quản lý dịch vụ", "offers", "dark")
         : u
           ? form(
